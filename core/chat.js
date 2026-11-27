@@ -161,7 +161,7 @@ export function normalizeChatPreset(p = {}) {
     storyEach: count(p.storyEach, 0, CHAT_LIMITS.chars, DEFAULT_PRESET.storyEach),
     storyTotal: count(p.storyTotal, 0, CHAT_LIMITS.chars, DEFAULT_PRESET.storyTotal),
     loreMax: count(p.loreMax, 0, CHAT_LIMITS.chars, DEFAULT_PRESET.loreMax),
-    posts: count(p.posts, 1, 5, DEFAULT_PRESET.posts),
+    posts: count(p.posts, 1, 10, DEFAULT_PRESET.posts),
     // 世界书: entries the tavern would turn on are added to chat, call and 朋友圈 requests (host-lore.js).
     lore: p.lore !== false,
     // Books and entries ("book#uid") left out of the phone's 世界书, and tags whose blocks are cleaned away.
