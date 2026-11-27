@@ -12,7 +12,7 @@
 import {promptText} from './prompt-rules.js';
 import {isPlaceholderRole} from './protocol.js';
 
-export const FORUM_LIMITS = Object.freeze({posts: 200, replies: 80, perRefresh: 5, hot: 8, title: 60, text: 2000, reply: 500});
+export const FORUM_LIMITS = Object.freeze({posts: 200, replies: 80, perRefresh: 10, hot: 8, title: 60, text: 2000, reply: 500});
 
 const fill = (template, values) => String(template).replace(/\{\{(.+?)\}\}/g, (m, key) => values[key.trim()] ?? m);
 const who = (name, user) => name === 'me' ? user : name;
