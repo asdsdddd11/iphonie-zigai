@@ -268,7 +268,11 @@ export function rootApp(ctx) {
       <div class="rt-grid">
         <span class="k">病理档案</span><span class="v" style="color:#993333">${esc(p.疾病 || '未知')}</span>
         <span class="k">基础参数</span><span class="v">${esc(p.年龄 || '?')}岁 · ${esc(p.身高 || '?')} · ${esc(p.体重 || '?')}</span>
-        <span class="k">肉体维度</span><span class="v">${esc(p.体型 || '?')}</span>
+        <span class="k">体型</span><span class="v">${esc(p.体型 || '?')}</span>
+        <span class="k">身材水平</span><span class="v">${esc(p.身材水平 || '?')}</span>
+        <span class="k">颜值水平</span><span class="v">${esc(p.颜值水平 || '?')}</span>
+        <span class="k">身份反差感</span><span class="v">${esc(p.身份反差感 || '?')}</span>
+        <span class="k">潜在开发价值</span><span class="v">${esc(p.潜在开发价值 || '?')}</span>
         <span class="k">精神刻写</span><span class="v">${esc(p.性格 || '?')}</span>
         <span class="k">外貌</span><span class="v">${esc(p.外貌 || '?')}</span>
         <span class="k">性器规格</span><span class="v">${esc(p.尺寸描述 || '?')}</span>

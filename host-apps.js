@@ -275,9 +275,11 @@ export function createAppsHost({context, settings, backend, memory = null}) {
           return t.基础档案?.姓名 && owner && owner !== '无' && owner !== me;
         })
         .map(t => `${t.基础档案.姓名}（主人 ${t.配种信息.当前配种者}）`);
+      const 已有名字 = Object.values(state.猎物库 || {}).map(t => t.基础档案?.姓名).filter(Boolean);
+      const 已有配种者 = [...new Set(Object.values(state.猎物库 || {}).map(t => String(t.配种信息?.当前配种者 || '').trim()).filter(x => x && x !== '无'))];
       const askText = query
         ? `搜索「${query}」：只生成 1 条广场帖子，就是这个搜索词对应的配种者或他的便器。禁止生成多个，禁止生成不相干的人。现有有主便器：${有主.join('、') || '（空，可以新造）'}。用户叫「${me}」，发布配种者和评论者都不能是用户本人。`
-        : `现有有主便器：${有主.join('、') || '（空，可以新造）'}。生成广场帖子：可以写上面这些配种者的便器，也可以造新的有主便器（必须有主人）。用户叫「${me}」，发布配种者和评论者都不能是用户本人，配文必须出现便器真名。`;
+        : `生成 6 条广场帖子。每条都是全新造出来的有主便器和配种者，不要复用下面任何一个名字。便器已有：${已有名字.join('、') || '（空）'}。配种者已有：${已有配种者.join('、') || '（空）'}。每个配种者都是新起的网名（像「屠夫李」「黑桃K」这种，不能是中文真名），每个便器都是新名字。用户叫「${me}」，发布配种者和评论者都不能是用户本人，配文必须出现便器真名。`;
       const prompt = [
         {role: 'system', content: SHOW_PROMPT},
         {role: 'user', content: askText},
@@ -294,6 +296,8 @@ export function createAppsHost({context, settings, backend, memory = null}) {
         const 发布配种者 = String(f['发布配种者'] || '').trim();
         if (!便器名 || !发布配种者 || 发布配种者 === me) continue;
         let id = Object.entries(猎物库).find(([, t]) => t.基础档案?.姓名 === 便器名)?.[0];
+        // 刷新（非搜索）时不复用旧便器：已有同名的直接跳过，逼每次都是新面孔
+        if (id && !query) continue;
         if (!id) {
           // 广场新造的便器：不是猎场的无主求治者，直接就是发布配种者的所有物。
           id = crypto.randomUUID();
