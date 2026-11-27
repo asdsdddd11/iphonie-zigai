@@ -62,7 +62,7 @@ export function forumApp(ctx) {
     if (!p.imageTags && !p.imageDesc) return '';
     if (p.imageState === 'waiting') return '<p class="moment-note">配图正在画……</p>';
     if (p.imageState === 'failed') return `<button type="button" class="moment-note" data-action="forum-draw" data-id="${esc(p.id)}">${esc(p.imageNote || '配图没画出来')} · 点一下重画</button>`;
-    return `<button type="button" class="moment-note" data-action="forum-draw" data-id="${esc(p.id)}">这条帖子有配图 · 点一下画出来</button>`;
+    return `<button type="button" class="moment-media" data-action="forum-draw" data-id="${esc(p.id)}">${esc(p.imageDesc || '这条帖子有配图')}<span class="moment-draw-hint">点一下画出来</span></button>`;
   }
   /** 帖子配图，点开看大图：多版左右滑、看参数、下载、分享、收藏、重画、改提示词、删除，和朋友圈一样。 */
   async function viewPhoto(p, img) {
@@ -97,8 +97,8 @@ export function forumApp(ctx) {
     const safe = fn => async i => { viewer?.close(); try { return await fn(i); } catch (error) { ctx.notify(error.message, {error: true}); return false; } };
     const heart = await viewerHeart(api, i => versions[i].photoId, ctx.notify);
     if (v.disposed) return;
-    viewer = openImageViewer({doc: ctx.doc, from: img, caption: p.text || '',
-      gallery: {items: versions.map(x => ({src: x.src, alt: p.text || '', info: x.photo.info})), index: Math.max(0, versions.findIndex(x => x.photoId === p.photoId)),
+    viewer = openImageViewer({doc: ctx.doc, from: img, caption: p.imageDesc || p.text || '',
+      gallery: {items: versions.map(x => ({src: x.src, alt: p.imageDesc || p.text || '', info: x.photo.info})), index: Math.max(0, versions.findIndex(x => x.photoId === p.photoId)),
         onIndex: i => { const fn = api.forumPickImage; if (fn) fn(p.id, versions[i].photoId).then(() => render(), () => {}); }},
       actions: [heart, downloadAction(ctx.doc, i => ({source: versions[i].photo.blob, name}), ctx.notify), shareAction(ctx.doc, i => ({source: versions[i].photo.blob, name}), ctx.notify),
         ...(drawn ? [

@@ -55,7 +55,7 @@ export function momentsPanel(ctx, {v, frame, me, visible}) {
     // Without a drawing engine set up there is nothing to retry; once it is the note turns into a button again.
     if (p.imageState === 'failed' && /密钥/.test(p.imageNote || '') && !api.drawReady()) return `<p class="moment-note">${esc(p.imageNote)}，这张配图没有画</p>`;
     if (p.imageState === 'failed') return `<button type="button" class="moment-note" data-action="draw-image" data-id="${esc(p.id)}">${esc(p.imageNote || '配图没画出来')} · 点一下重画</button>`;
-    return `<button type="button" class="moment-note" data-action="draw-image" data-id="${esc(p.id)}">这条动态有配图 · 点一下画出来</button>`;
+    return `<button type="button" class="moment-media" data-action="draw-image" data-id="${esc(p.id)}">${esc(p.imageDesc || '这条动态有配图')}<span class="moment-draw-hint">点一下画出来</span></button>`;
   }
   function post(p) {
     const liked = p.likes.includes('me');
@@ -239,8 +239,8 @@ export function momentsPanel(ctx, {v, frame, me, visible}) {
     const safe = fn => async i => { viewer?.close(); try { return await fn(i); } catch (error) { ctx.notify(error.message, {error: true}); return false; } };
     const heart = await viewerHeart(api, i => versions[i].photoId, ctx.notify);
     if (v.disposed) return;
-    viewer = openImageViewer({doc: ctx.doc, from: img, caption: post.text || '',
-      gallery: {items: versions.map(x => ({src: x.src, alt: post.text || '', info: x.photo.info})), index: Math.max(0, versions.findIndex(x => x.photoId === post.photoId)),
+    viewer = openImageViewer({doc: ctx.doc, from: img, caption: post.imageDesc || post.text || '',
+      gallery: {items: versions.map(x => ({src: x.src, alt: post.imageDesc || post.text || '', info: x.photo.info})), index: Math.max(0, versions.findIndex(x => x.photoId === post.photoId)),
         onIndex: i => api.momentsPickImage(post.id, versions[i].photoId).then(() => render(), error => ctx.notify(error.message))},
       actions: [heart, downloadAction(ctx.doc, i => ({source: versions[i].photo.blob, name}), ctx.notify), shareAction(ctx.doc, i => ({source: versions[i].photo.blob, name}), ctx.notify),
         ...(drawn ? [
