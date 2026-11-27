@@ -336,6 +336,14 @@ export function createAppsHost({context, settings, backend, memory = null}) {
     if (!post) throw Error('找不到这条帖子');
     const save = () => backend.saveRoot({猎场流: hunt, 广场流: show});
     if (String(tags).trim()) post.imageTags = String(tags).trim();
+    // B 模式：只有中文描述（imageDesc），画之前先转英文 tag，存回去下次不再转
+    if (!post.imageTags && post.imageDesc) {
+      if (!allowPaid && backend.drawQuote?.()?.free === false) throw Object.assign(Error('要花钱'), {code: 'PAID'});
+      const made = tagTextAnswer(await backend.generateText(context(), {use: 'picture', prompt: tagTextRequest(settings(), post.imageDesc, 'tags'), plainText: true, trimNames: false, responseLength: 1500})).replace(/\s+/g, ' ').trim().slice(0, 6000);
+      if (!made) throw Error('没把配图描述写成画图用的 tag，再点一次试试');
+      post.imageTags = made;
+      await save();
+    }
     if (!post.imageTags) throw Error('这条帖子没有配图描述');
     if (!backend.drawReady()) { post.imageState = 'failed'; post.imageNote = backend.drawMissing(); await save(); return null; }
     const profile = state.猎物库?.[post.猎物ID]?.基础档案 || {};

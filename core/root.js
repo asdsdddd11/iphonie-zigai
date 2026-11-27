@@ -76,7 +76,7 @@ function normalizeFeed(rows) {
     文案: clip(p.文案, ROOT_LIMITS.text), 媒体类型: p.媒体类型 === 'video' ? 'video' : 'image',
     媒体描述: clip(p.媒体描述, ROOT_LIMITS.text), 标签: clip(p.标签, ROOT_LIMITS.tags),
     评论区: (Array.isArray(p.评论区) ? p.评论区 : []).slice(0, ROOT_LIMITS.comments).map(c => ({ 留言者: clip(c.留言者, 40), 内容: clip(c.内容, 200) })).filter(c => c.内容),
-    imageTags: clip(p.imageTags, 600), photoId: clip(p.photoId, 100), imageState: clip(p.imageState, 20), imageNote: clip(p.imageNote, 200),
+    imageTags: clip(p.imageTags, 600), imageDesc: clip(p.imageDesc, ROOT_LIMITS.text), photoId: clip(p.photoId, 100), imageState: clip(p.imageState, 20), imageNote: clip(p.imageNote, 200),
     imageVersions: (Array.isArray(p.imageVersions) ? p.imageVersions : []).map(x => clip(x, 100)).filter(Boolean),
     at: num(p.at, Date.now()),
   })).filter(p => p.文案);
@@ -165,21 +165,20 @@ export const HUNT_PROMPT = `${HUNT_LORE}
 猎场信息流:
   Hunt_1:
     归属便器ID: T1
-    文案: 帖子正文，30 字以上，口语直白，要有硬货不能全是求医焦虑
+    文案: 帖子正文，30-90 字，口语直白。一条一个调子，6 条里至少覆盖：嘴硬骂人的、嚣张招人来操的、自恋炫耀身板的、破罐破摔的、单纯晒日常自拍的、暗戳戳勾引求配种的。会用「他妈的」「操」「老子」这种话，直接拿尺寸、硬度、丢人的事说，不绕弯子，不写求医焦虑的软话
     媒体类型: image
-    媒体描述: 照片拍到的画面，两三句，外貌和身材写细
+    媒体描述: 一张图的中文画面描述，两三句，把外貌、体型、职业、穿着、动作、姿势、地点、光线写清楚（这是生图用的描述，画图前插件会另转成画图 tag）
     标签: "#xx #xx #xx #xx #xx"
-    配图: 英文 danbooru tag，贴合外貌体型职业穿着
     评论区:
       C1:
         留言者: 配种者网名
-        内容: 猎手口吻，点评身体或直接约
+        内容: 配种者用猎手口吻——点评身体（这身板耐操、皮相极品）、猎艳（晚上私聊、绑起来听你叫）、招揽（来我场子开疗程）、威胁羞辱；会用「屁眼」「耐操」「欠操」「射尿」这种词，绝不写安慰共情。便器的回复则求人、嘴硬或讨好。名字和话对得上，狠名说狠话
       C2:
         留言者: 配种者网名
-        内容: 猎手口吻
+        内容: 配种者猎手口吻（点评身体/猎艳/招揽/威胁羞辱，会用「屁眼」「耐操」「欠操」这种词）；便器的回复则求人、嘴硬或讨好
       C3:
         留言者: 配种者网名
-        内容: 猎手口吻
+        内容: 配种者猎手口吻（点评身体/猎艳/招揽/威胁羞辱，会用「屁眼」「耐操」「欠操」这种词）；便器的回复则求人、嘴硬或讨好
 
 T1 到 T6、Hunt_1 到 Hunt_6 依次对应，归属便器ID 必须对上。`;
 
@@ -194,10 +193,9 @@ export const SHOW_PROMPT = `${SHOW_LORE}
 配种者等级：x（2 到 5）
 涉及便器：xx（这个便器的真名）
 档案：姓名｜评级｜疾病｜年龄｜外貌｜外貌tag｜职业｜籍贯｜性格｜体型｜身高｜体重｜尺寸描述（13 项，用｜分隔；新便器按世界书角色生成指南写）
-文案：xx（必须出现这个便器的真名。写具体，有画面，有细节，别写「玩得很爽」这种空话。不要按固定套路写，几条帖子的路子各不相同）
-媒体描述：xx（一张照片拍到的画面，至少两三句）
+文案：xx（必须出现这个便器的真名。写具体，有画面，有细节，别写「玩得很爽」这种空话。一条一个调子，6 条里至少覆盖：炫耀战果的、吐槽难搞的、晒新收的、求同行支招的、自夸手法狠的、阴阳怪气踩同行的。会用「他妈的」「操」「老子」这种话，不写安慰共情）
+媒体描述：xx（一张图的中文画面描述，两三句，把外貌、体型、职业、穿着、动作、姿势、地点、光线写清楚；露骨画面直接写露出的部位。这是生图用的描述，画图前插件会另转成画图 tag）
 标签：xx（至少 5 个，每个带 #）
-配图：xx（英文 danbooru tag，贴合上面写的外貌、体型、职业和穿着，描述画面本身；拍到人写人数、动作、地点、构图；露骨可写 nsfw；不写发色/瞳色/发型，插件会带上存好的外貌；必须英文，禁止中文）
 评论1：留言者名：内容
 评论2：留言者名：内容
 评论3：留言者名：内容`;
@@ -264,7 +262,7 @@ export function huntToFeedYaml(h, 猎物ID, at) {
     文案: p['文案'] || '', 媒体类型: p['媒体类型'] === 'video' ? 'video' : 'image',
     媒体描述: p['媒体描述'] || '', 标签: p['标签'] || '',
     评论区: (h.评论区 || []).filter(c => c.内容).map(c => ({ 留言者: c.留言者 || '', 内容: c.内容 })),
-    imageTags: p['配图'] || '', photoId: '', imageState: '', imageNote: '', imageVersions: [], at: at || Date.now(),
+    imageDesc: p['媒体描述'] || '', imageTags: '', photoId: '', imageState: '', imageNote: '', imageVersions: [], at: at || Date.now(),
   };
 }
 
@@ -408,6 +406,6 @@ export function huntToFeed(f, 猎物ID, at) {
     发布配种者: String(f['发布配种者'] || '').trim(),
     配种者等级: Math.min(5, Math.max(0, Number(f['配种者等级']) || 0)),
     文案: f['文案'] || '', 媒体类型: 'image', 媒体描述: f['媒体描述'] || '', 标签: f['标签'] || '', 评论区: comments,
-    imageTags: f['配图'] || '', photoId: '', imageState: '', imageNote: '', imageVersions: [], at: at || Date.now(),
+    imageDesc: f['媒体描述'] || '', imageTags: '', photoId: '', imageState: '', imageNote: '', imageVersions: [], at: at || Date.now(),
   };
 }

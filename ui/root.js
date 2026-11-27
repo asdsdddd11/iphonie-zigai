@@ -60,6 +60,8 @@ const STYLE = `
 .rt-root .rt-feed-sub { font-size: 12px; color: var(--text-muted); }
 .rt-root .rt-feed-text { line-height: 1.5; margin-bottom: 10px; white-space: pre-wrap; font-size: 14px; word-break: break-word; }
 .rt-root .rt-feed-media { border-radius: 12px; border: 1px solid var(--border-color); background: #111; padding: 15px; color: var(--text-secondary); font-style: italic; margin-bottom: 10px; font-size: 13px; word-break: break-word; line-height: 1.7; white-space: pre-wrap; }
+.rt-root .rt-feed-media.rt-drawable { text-align: left; width: 100%; cursor: pointer; font-family: inherit; font-style: normal; display: block; }
+.rt-root .rt-draw-hint { display: block; color: var(--accent-gold); font-style: normal; font-size: 12px; margin-top: 6px; }
 .rt-root .rt-feed-tags { display: flex; flex-wrap: wrap; gap: 8px; font-size: 13px; color: var(--accent-gold); margin-bottom: 12px; }
 .rt-root .rt-feed-tag { cursor: pointer; background: none; border: none; color: inherit; font-size: inherit; padding: 0; font-family: inherit; }
 .rt-root .rt-feed-comments { background: var(--bg-tertiary); border-radius: 8px; padding: 10px; margin-top: 10px; font-size: 13px; }
@@ -206,10 +208,10 @@ export function rootApp(ctx) {
       const url = urls.get(p.photoId);
       return `<button type="button" class="rt-photo" data-action="root-view-photo" data-id="${esc(p.id)}"><img data-photo="${esc(p.photoId)}"${url ? ` src="${esc(url)}"` : ''} alt="配图"></button>`;
     }
-    if (!p.imageTags) return '';
+    if (!p.imageTags && !p.imageDesc) return '';
     if (p.imageState === 'waiting') return '<p class="rt-note">配图正在画……</p>';
     if (p.imageState === 'failed') return `<button type="button" class="rt-note" data-action="root-draw" data-id="${esc(p.id)}">${esc(p.imageNote || '配图没画出来')} · 点一下重画</button>`;
-    return `<button type="button" class="rt-note" data-action="root-draw" data-id="${esc(p.id)}">这条帖子有配图 · 点一下画出来</button>`;
+    return `<button type="button" class="rt-feed-media rt-drawable" data-action="root-draw" data-id="${esc(p.id)}">${esc(p.imageDesc || '这条帖子有配图')}<span class="rt-draw-hint">点一下画出来</span></button>`;
   }
 
   const RATE_CLS = {'原矿': 'rt-rate-r1', '粗坯': 'rt-rate-r2', '精雕': 'rt-rate-r3', '宝玉': 'rt-rate-r4', '神物': 'rt-rate-r5'};
@@ -225,9 +227,8 @@ export function rootApp(ctx) {
     return `<div class="rt-feed">
       <button type="button" class="rt-feed-avatar"${isBreeder ? ' data-breeder' : ''} data-action="root-profile" data-id="${esc(p.猎物ID)}" aria-label="看 ${esc(name)} 的档案">${face(name, 40)}</button>
       <div class="rt-feed-body">
-        <div class="rt-feed-head"><span class="rt-feed-name">${esc(name)}</span><span class="rt-feed-sub ${rateCls}">${esc(rating)}</span>${stage !== undefined ? `<span class="rt-feed-sub">${esc(STAGES[stage] || '')}</span>` : ''}${isBreeder && t ? `<span class="rt-feed-sub">涉及 ${esc(t.基础档案?.姓名 || '')}</span>` : ''}</div>
+        <div class="rt-feed-head"><span class="rt-feed-name">${esc(name)}</span>${isBreeder ? '' : `<span class="rt-feed-sub ${rateCls}">${esc(rating)}</span>${stage !== undefined ? `<span class="rt-feed-sub">${esc(STAGES[stage] || '')}</span>` : ''}`}</div>
         <div class="rt-feed-text">${esc(p.文案)}</div>
-        ${p.媒体描述 ? `<div class="rt-feed-media">${esc(p.媒体描述)}</div>` : ''}
         ${photo(p)}
         ${tags.length ? `<div class="rt-feed-tags">${tags.map(tag => `<button type="button" class="rt-feed-tag" data-action="root-search" data-tag="${esc(tag)}">${esc(tag)}</button>`).join('')}</div>` : ''}
         ${p.评论区?.length ? `<div class="rt-feed-comments">${p.评论区.map(c => `<div class="rt-feed-comment"><b>${esc(c.留言者)}</b>${esc(c.内容)}</div>`).join('')}</div>` : ''}
@@ -318,7 +319,7 @@ export function rootApp(ctx) {
       try { const photo = await api.getPhoto(photoId); if (photo) versions.push({photoId, photo, src: await urlFor(photoId)}); } catch {}
     }
     if (v.disposed || !versions.length) return;
-    const cap = p.文案 || '', owner = state.猎物库?.[p.猎物ID]?.基础档案?.姓名 || '';
+    const cap = p.imageDesc || p.文案 || '', owner = state.猎物库?.[p.猎物ID]?.基础档案?.姓名 || '';
     const name = '根源 · ' + (owner || '帖子'), drawn = !!p.imageTags;
     const current = async () => {
       const now = await api.rootState().catch(() => null) || {};
