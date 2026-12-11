@@ -506,7 +506,7 @@ function connect(source){
   momentsReply:(id,commentId)=>{check();return momentsHost.reply(id,commentId);},
   momentsDrawImage:(id,allowPaid,tags)=>{check();return momentsHost.drawImage(id,{allowPaid,tags:typeof tags==='string'?tags:''});},
   momentsBusy:()=>{check();return momentsHost.busy();},
-  forumRefresh:()=>{check();return appsHost.forumRefresh();},
+  forumRefresh:wish=>{check();return appsHost.forumRefresh(wish);},
   forumReact:id=>{check();return appsHost.forumReact(id);},
   forumReply:(id,replyId)=>{check();return appsHost.forumReply(id,replyId);},
   forumBusy:()=>{check();return appsHost.busy('forum');},

@@ -38,7 +38,7 @@ export function forumContext(posts, user = '我', handles = {}) {
  * 'react': replies to the user's new post; 'reply': answers to the user's reply. people: [{name, persona, card}].
  */
 
-export function buildForumRequest({prompts = {}, preset, mode = 'posts', people, story = [], user = '我', userPersona = '', recent = [], hot = [], post = null, reply = null, lore = '', earlier = '', handles = {}, images = true}) {
+export function buildForumRequest({prompts = {}, preset, mode = 'posts', people, story = [], user = '我', userPersona = '', recent = [], hot = [], post = null, reply = null, lore = '', earlier = '', handles = {}, images = true, wish = ''}) {
   const label = screenName(handles, user), missing = people.filter(p => !handles[p.name]).map(p => p.name);
   const rules = preset.entries.filter(e => e.enabled && e.text.trim() && (e.use || []).includes('forum')).filter(e => images || e.id !== 'f-picture').map(e => fill(e.text, {'用户': user}));
   const now = {'刷新': mode === 'posts', '回应': mode === 'react'};
@@ -46,7 +46,7 @@ export function buildForumRequest({prompts = {}, preset, mode = 'posts', people,
     '论坛里的角色': people.map(p => `- ${handles[p.name] ? `网名「${handles[p.name]}」，其实是${p.name}` : p.name}：${(p.persona || p.card || '').trim() || '（没有资料，按剧情里的表现来）'}`).join('\n'),
     '世界书': lore.trim(), '用户设定': userPersona.trim(), '更早的剧情': earlier.trim(), '最近的剧情': story.map(s => `${s.name}：${s.text}`).join('\n'),
     '热搜': mode === 'posts' ? hot.join('\n') : '', '最近的帖子': mode === 'posts' ? recent.map(p => `${label(p.author)}｜${p.title}`).join('\n') : '',
-    '我的网名': label('me'), '没网名的人': missing.join('、'), '出图': images});
+    '我的网名': label('me'), '没网名的人': missing.join('、'), '出图': images, '需求': String(wish || '').trim()});
   const ask = promptText(prompts, 'forum', 'ask', {...now, '用户': user, '帖子数': preset.posts, '我的网名': label('me'),
     '帖子': mode === 'posts' ? '' : postLines(post, user, 30, label), '回复': mode === 'reply' ? reply.text : '', '回复谁': mode === 'reply' && reply.to ? label(reply.to) : ''});
   return [{role: 'system', content: system}, {role: 'user', content: ask}];

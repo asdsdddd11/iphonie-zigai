@@ -227,7 +227,12 @@ export function forumApp(ctx) {
   v.on('click', '[data-action]', async el => {
     const post = posts.find(p => p.id === open);
     switch (el.dataset.action) {
-      case 'forum-refresh': background(api.forumRefresh(), made => `刷出了 ${made.length} 个新帖子`); break;
+      case 'forum-refresh': {
+        const wish = ctx.ask ? await ctx.ask('刷新论坛', '这次想刷出什么内容？可以留空，留空就按默认的来。', '', '比如：多写工坊设备、写几个新人、写关野') : '';
+        if (wish === null) break;
+        background(api.forumRefresh(wish), made => `刷出了 ${made.length} 个新帖子`);
+        break;
+      }
       case 'forum-new': newPost(); break;
       case 'forum-options': options(); break;
       case 'net-names': netNames(); break;

@@ -324,6 +324,22 @@ export function createPhoneApp({window: win, api, mount = win.document.getElemen
     });
   }
   const help = text => dialog('说明', `<p class="help-copy" data-keep-hint>${esc(text)}</p>`);
+  /** A text input dialog: resolves the trimmed text, or null when cancelled. */
+  function ask(title, text = '', value = '', placeholder = '') {
+    return new Promise(resolve => {
+      const d = dialog(title, `<p class="help-copy" data-keep-hint>${esc(text)}</p><input class="help-input" type="text" value="${esc(value)}" placeholder="${esc(placeholder)}" data-keep-hint><div class="actions"><button type="button" class="secondary" data-action="cancel">取消</button><button type="button" class="primary" data-action="confirm">确认</button></div>`);
+      const field = d.body.querySelector('input');
+      const send = () => d.close(String(field?.value || '').replace(/\s+/g, ' ').trim());
+      d.onClose(value => resolve(typeof value === 'string' ? value : null));
+      d.body.addEventListener('click', e => {
+        const action = e.target.closest('button')?.dataset.action;
+        if (action === 'confirm') send();
+        if (action === 'cancel') d.close(null);
+      });
+      field?.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); send(); } });
+      win.setTimeout(() => field?.focus(), 60);
+    });
+  }
 
   // The roles, read once per piece of work and then let go (a microtask), so the next read sees any change: engineOf
   // is asked for every message, contact and post drawn, and each read of the settings copies all of them.
@@ -334,7 +350,7 @@ export function createPhoneApp({window: win, api, mount = win.document.getElemen
   };
   const routeFor = name => findRoute(roleList(), name);
   const engineOf = name => { const r = routeFor(name); return r?.voice ? r.engine : 'none'; };
-  const ctx = {api, doc, win, notify, dialog, confirm, help, lock, open, routeFor, engineOf, previewSide: side => previewSide(side), openPendingRole: name => openPendingRole(name), visible: name => active === name && !locked,
+  const ctx = {api, doc, win, notify, dialog, confirm, ask, help, lock, open, routeFor, engineOf, previewSide: side => previewSide(side), openPendingRole: name => openPendingRole(name), visible: name => active === name && !locked,
     editEngine: id => withView('engines', v => v.edit?.(id)), showSongDraft: id => { open('music'); withView('music', v => v.showDraft?.(id)); }, showPresetKind: kind => withView('presets', v => v.showKind?.(kind)), openDraw: request => { open('draw'); withView('draw', v => v.load?.(request)); },
     // 0.9.35: a chat (from what another app sent there), a forum post (from a card in a chat).
     openThread: id => { open('chat'); withView('chat', v => v.openThread?.(id)); }, openForumPost: id => { open('forum'); withView('forum', v => v.openPost?.(id)); }, openBook: id => { open('picbook'); withView('picbook', v => v.openBook?.(id)); }, momentsSeen: () => { if (fresh) { fresh = 0; renderHome(); } }};

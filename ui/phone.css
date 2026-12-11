@@ -3109,3 +3109,6 @@ summary:has(.fold-note):after{margin-left:8px;flex-shrink:0}
 .water-tube.picked{transform:translateY(-12px)}
 .water-tube.full{border-color:#51cf66}
 @media (prefers-reduced-motion:reduce){.parking-car,.water-tube{transition:none}.parking-car.bump{animation:none}}
+
+.help-input{width:100%;box-sizing:border-box;margin:10px 0 0;padding:10px 12px;border:1px solid var(--line,#333);border-radius:10px;background:var(--panel-2,rgba(128,128,128,.08));color:var(--ink,#eee);font-size:14px;font-family:inherit;outline:none}
+.help-input:focus{border-color:var(--accent-ink,#6cf)}
