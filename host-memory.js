@@ -4,8 +4,8 @@
 // request per summary; searching is local unless a 向量模型 is set up.
 import {embedSpaceKey} from './core/embed.js';
 import {currentDm} from './core/chats.js';
-import {nextBatch, nextMerge, addNode, buildMemoryRequest, parseMemory, memoryText, chunks, recall, recallText, textKey, transcript, roots, storyMemoryText, unwritten, STORY_MEMORY} from './core/memory.js';
-import {activeChatPreset} from './core/chat.js';
+import {nextBatch, nextMerge, addNode, buildMemoryRequest, parseMemory, memoryText, chunks, recall, recallText, textKey, transcript, roots, storyMemoryText, unwritten, STORY_MEMORY, levelName, span} from './core/memory.js';
+import {activeChatPreset, inSpace} from './core/chat.js';
 import {promptOn} from './core/prompt-rules.js';
 
 // How many requests one go may make: after a reply only a little (a long backlog is caught up over several replies),
@@ -246,9 +246,96 @@ export function createMemoryHost({context, settings, backend, notice = () => {}}
     return found;
   }
 
+  // ---------- 生活记忆：朋友圈动态 + 论坛发言 + 查手机快照，压缩成摘要存进 life book（threadId = 'life:名字'） ----------
+  const lifeBook = name => 'life:' + name;
+  /** 拉一个角色的生活条目（朋友圈/查手机/论坛），每条 {text, at}。 */
+  async function lifeItems(name) {
+    const items = [];
+    try {
+      const here = backend.here?.();
+      const moments = (await backend.moments.list()).filter(p => p.author === name && p.text && (!here || inSpace(p, here)));
+      for (const p of moments.slice(-20)) items.push({text: `朋友圈：${p.text}`, at: p.at || 0});
+    } catch {}
+    try {
+      const peek = (await backend.apps.list('peek')).find(p => p.name === name);
+      if (peek) {
+        const at = peek.at || 0;
+        for (const n2 of peek.notes || []) items.push({text: `备忘录：${n2.title ? n2.title + '：' : ''}${n2.text}`, at});
+        for (const x of peek.photos || []) items.push({text: `相册：${x.text}${x.tags ? '（' + x.tags + '）' : ''}`, at});
+        if (peek.cart?.length) items.push({text: `购物车：${peek.cart.map(c => `${c.name}${c.note ? '（' + c.note + '）' : ''}`).join('、')}`, at});
+        if (peek.searches?.length) items.push({text: `搜过：${peek.searches.join('、')}`, at});
+        if (peek.calls?.length) items.push({text: `通话记录：${peek.calls.map(c => `${c.with}（${c.dir === 'missed' ? '未接' : c.dir === 'out' ? '打出去' : '打进来'}${c.long ? ' ' + c.long : ''}）`).join('、')}`, at});
+        if (peek.events?.length) items.push({text: `日历：${peek.events.map(e => `${e.when || ''}${e.what}`).join('、')}`, at});
+        if (peek.songs?.length) items.push({text: `听歌：${peek.songs.map(s => `${s.title}${s.artist ? ' - ' + s.artist : ''}`).join('、')}`, at});
+        if (peek.wallpaper?.text) items.push({text: `壁纸：${peek.wallpaper.text}`, at});
+        for (const c of peek.chats || []) items.push({text: `和别人聊（${c.with}）：${c.lines.slice(-2).map(l => `${l.from}：${l.text}`).join('；')}`, at});
+      }
+    } catch {}
+    try {
+      const here = backend.here?.();
+      const forum = (await backend.apps.list('forum')).filter(p => !here || inSpace(p, here));
+      for (const p of forum) {
+        if (p.author === name) items.push({text: `论坛发帖「${p.title || '（无标题）'}」：${p.text}`, at: p.at || 0});
+        for (const r of (p.replies || [])) if (r.from === name) items.push({text: `论坛回复「${p.title || '（无标题）'}」：${r.text}`, at: r.at || p.at || 0});
+      }
+    } catch {}
+    return items;
+  }
+  async function lifeSource(name) {
+    return (await lifeItems(name)).map(i => `- ${i.text}`).join('\n');
+  }
+  async function tidyLife(name) {
+    if (!options().enabled) return 0;
+    const text = await lifeSource(name);
+    if (!text) return 0;
+    const book = await backend.memoryBook(lifeBook(name));
+    const prompt0 = [
+      {role: 'system', content: `你在把${name}的生活记录整理成一段生活摘要（400 到 700 字），以后能直接拿来接着聊，也是${name}自己回忆生活的依据。只根据下面给的记录写，没提到的内容一律不补、不编造。
+
+要写进去的：
+1. 主线和近况：最近在忙什么、去过哪、心情和处境。
+2. 关系变化：和谁走得近、和谁有矛盾、许过什么承诺、有什么没解决的事。
+3. 身体和打扮：身体上的变化、常穿什么、身上的痕迹和习惯。
+4. 照片和画面：相册里拍过什么、壁纸是什么、拍的时候在哪、和谁在一起。照片是生活里最具体的部分，要写出来，不要只写「有几张照片」。
+5. 说过的话：有代表性的一两句原话，能看出 TA 的语气。
+
+写得具体，但不要流水账：同一类事合在一句里说，购物车和搜索记录这类一次性的东西不逐条列。直接写正文，不要标题。`},
+      {role: 'user', content: `生活记录：\n${text.slice(0, 6000)}`},
+    ];
+    const summary = parseMemory(await backend.generateText(context(), {use: 'memory', prompt: prompt0, trimNames: false}));
+    await backend.memoryChange(lifeBook(name), current => addNode(current, {level: 0, text: summary, from: Date.now(), to: Date.now(), count: 1}), name, book);
+    let written = 1;
+    for (let step = 0; step < 2 && !closed; step++) {
+      const current = await backend.memoryBook(lifeBook(name));
+      const merge = nextMerge(current, {stage: 3, epic: 4});
+      if (!merge) break;
+      const mprompt = [
+        {role: 'system', content: `你在整理${name}的生活记忆：把下面几段按时间排好的${levelName(merge.level - 1)}合成一份「${levelName(merge.level)}」（${merge.level === 1 ? '400 到 600 字' : '500 到 800 字'}）。先按时间说清这段时间里的主线、转折和关系变化，再写：TA 的近况、喜好、习惯、身体上的变化、照片里留下的画面、没解决的事。照片和具体场面是生活里最具体的部分，要写出来，不要只写「有几张照片」。同类的事合在一起说，购物车和搜索记录这类不逐条堆。前后矛盾时以后面的为准。只根据下面的内容写，不编造。直接写正文，不要标题。`},
+        {role: 'user', content: merge.nodes.map(n2 => `【${levelName(n2.level)} · ${span(n2.from, n2.to)}】\n${n2.text}`).join('\n\n')},
+      ];
+      const mtext = parseMemory(await backend.generateText(context(), {use: 'memory', prompt: mprompt, trimNames: false}));
+      await backend.memoryChange(lifeBook(name), cur => addNode(cur, {level: merge.level, text: mtext, covers: merge.nodes.map(n2 => n2.id)}), name, current);
+      written++;
+    }
+    return written;
+  }
+  /** 一个角色的生活记忆：分層摘要，按预算从高到低取。 */
+  async function lifeContext(name, {cap = 3000} = {}) {
+    const book = await backend.memoryBook(lifeBook(name));
+    const list = roots(book);
+    if (!list.length) return '';
+    const keep = new Set();
+    let used = 0;
+    for (const n2 of list.slice().sort((a, b) => b.level - a.level || a.from - b.from)) {
+      const cost = n2.text.length + 30;
+      if (used + cost > cap && keep.size) continue;
+      keep.add(n2.id); used += cost;
+    }
+    return `【${name}的生活】（朋友圈、论坛和手机里的事，按时间整理成的）\n` + list.filter(n2 => keep.has(n2.id)).map(n2 => `- ${levelName(n2.level)}（${span(n2.from, n2.to)}）：${n2.text}`).join('\n');
+  }
   return {
     storyMemory, storySources,
-    tidy, after, contextFor, aboutPeople, storyPlan, storyReady, refreshStory,
+    tidy, after, contextFor, aboutPeople, storyPlan, storyReady, refreshStory, tidyLife, lifeContext,
     status: threadId => ({...status.get(threadId), busy: busy.has(threadId), ...(storyError ? {storyError} : {})}),
     close() { closed = true; ++storyRun; clearTimeout(storyTimer); storyFinish?.(); storyFinish = null; unsubscribe?.(); }
   };

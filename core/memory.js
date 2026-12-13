@@ -253,6 +253,24 @@ export function recall(pieces, query, {limit = 3, vectors = null} = {}) {
   return scored.filter(p => p.semantic !== null ? p.score >= .45 : p.matched.length >= 2 && p.score >= .35)
     .sort((a, b) => b.score - a.score || b.from - a.from).slice(0, limit).sort((a, b) => a.from - b.from);
 }
+/** 把一组条目（{text, at}）切成片段，给向量召回用：每片 {id, from, to, text}。 */
+export function chunkTexts(items, {size = 1500} = {}) {
+  const out = [];
+  let buf = '', from = 0, to = 0;
+  for (const it of items || []) {
+    const t = String(it?.text ?? '').trim();
+    if (!t) continue;
+    if (buf && buf.length + t.length + 1 > size) {
+      out.push({id: 'c' + out.length, from, to, text: buf});
+      buf = '';
+    }
+    if (!buf) from = Number(it.at) || 0;
+    buf += (buf ? '\n' : '') + t;
+    to = Number(it.at) || to;
+  }
+  if (buf.trim()) out.push({id: 'c' + out.length, from, to, text: buf});
+  return out;
+}
 export function recallText(found, {who = '', messages = null, user = '我', timestamps = true} = {}) {
   // Re-render selected messages at the request boundary; never strip date-like words from actual message content.
   const text = p => messages ? transcript(messages.filter(m => p.messages.includes(m.id)), user, {timestamps}) : p.text;
