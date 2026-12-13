@@ -8,7 +8,7 @@ import {findRoute, roleStore} from './core/routes.js';
 import {pickCrowd, activityNames} from './core/moments.js';
 import {inSpace, activeChatPreset, cleanTagged} from './core/chat.js';
 import {worldInfoFor, loreOptions} from './host-lore.js';
-import {pictureInputs, sizeFor, photoPicture, tagTextRequest, tagTextAnswer} from './core/draw.js';
+import {pictureInputs, sizeFor, photoPicture, tagTextRequest, tagTextAnswer, photoCast} from './core/draw.js';
 
 const PEOPLE = 12;
 
@@ -98,7 +98,12 @@ export function createAppsHost({context, settings, backend, memory = null, notic
     // B 模式：只有中文描述（imageDesc），画之前先转成英文 tag，存回去下次不再转
     if (!post.imageTags && post.imageDesc) {
       if (!allowPaid && backend.drawQuote?.()?.free === false) throw Object.assign(Error('要花钱'), {code: 'PAID'});
-      const made = tagTextAnswer(await backend.generateText(context(), {use: 'picture', prompt: tagTextRequest(settings(), post.imageDesc, 'tags'), plainText: true, trimNames: false, responseLength: 1500})).replace(/\s+/g, ' ').trim().slice(0, 6000);
+      const names = [...settings().routes.map(r => r.name), userName()];
+      const owner = post.author === 'me' || settings().routes.some(r => r.name === post.author) ? post.author : '';
+      const text0 = [post.title, post.text].filter(Boolean).join('：');
+      const looks = photoCast({text: text0, tags: '', owner, names, roles: settings().routes}).map(n => settings().routes.find(r => r.name === n)?.appearance).filter(Boolean);
+      const desc = looks.length ? `${post.imageDesc}\n\n画面里的人都是已登记角色，固定外貌：${looks.join('；')}。写 tag 时不要写发色、瞳色、发型、体型和服装款式，这些由插件补；只写动作、姿势、表情、场景、光线、构图。` : post.imageDesc;
+      const made = tagTextAnswer(await backend.generateText(context(), {use: 'picture', prompt: tagTextRequest(settings(), desc, 'tags'), plainText: true, trimNames: false, responseLength: 1500})).replace(/\s+/g, ' ').trim().slice(0, 6000);
       if (!made) throw Error('没把配图描述写成画图用的 tag，再点一次试试');
       await backend.setForumImage(postId, {imageTags: made});
       post.imageTags = made;
