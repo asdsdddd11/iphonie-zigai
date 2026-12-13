@@ -344,6 +344,12 @@ export function momentsPanel(ctx, {v, frame, me, visible}) {
         ...(drawn ? [
           {label: '重画', run: safe(() => redraw())},
           {label: '改提示词再画', run: safe(rewrite)},
+          ...(post.imageDesc && api.momentsRetag ? [{label: '重新生成提示词', run: safe(async () => {
+            const paid = api.drawQuote?.().free === false, ask = api.paidPrompt?.();
+            if (paid && ask && !await ctx.confirm(ask.title, ask.text)) return false;
+            await api.momentsRetag(post.id);
+            await render();
+          })}] : []),
           ...(ctx.openDraw ? [{label: '在绘图中打开', run: safe(inDraw)}] : []),
           {label: '删除这版', danger: true, run: safe(async i => { if (!await ctx.confirm('删除这版配图？', versions.length > 1 ? '这条动态换成别的一版。' : '这条动态就没有配图了，之后可以再画。')) return false; await api.deletePhoto(versions[i].photoId); await render(); })}
         ] : []),replacePicture(ctx,api,()=>viewer.close(),async photoId=>{await api.momentsPickImage(post.id,photoId,true);await render();})].filter(Boolean)});

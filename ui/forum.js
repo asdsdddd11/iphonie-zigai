@@ -232,6 +232,12 @@ export function forumApp(ctx) {
         ...(canDraw ? [
           ...(post.imageTags ? [{label: '重画', run: safe(() => redraw())}] : []),
           {label: '改提示词再画', run: safe(rewrite)},
+          ...(post.imageDesc && api.forumRetag ? [{label: '重新生成提示词', run: safe(async () => {
+            const paid = api.drawQuote?.().free === false, ask = api.paidPrompt?.();
+            if (paid && ask && !await ctx.confirm(ask.title, ask.text)) return false;
+            await api.forumRetag(post.id);
+            await render();
+          })}] : []),
           ...(ctx.openDraw ? [{label: '在绘图中打开', run: safe(inDraw)}] : []),
           {label: '删除这版', danger: true, run: safe(async i => {
             if (!await ctx.confirm('删除这版配图？', versions.length > 1 ? '这条帖子换成别的一版。' : '这条帖子就没有配图了，之后可以再画。')) return false;

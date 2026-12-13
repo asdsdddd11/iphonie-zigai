@@ -63,6 +63,14 @@ export function createAppsHost({context, settings, backend, memory = null, notic
       for (const post of posts || []) if (post.imageTags && !post.photoId) forumDrawImage(post.id).catch(() => {});
     }
   }
+  /** 对这次转出来的 tag 不满意：用原中文描述重新转一次，再重画。 */
+  async function forumRetag(postId) {
+    const post = await backend.apps.get(postId);
+    if (!post || post.kind !== 'forum') throw Error('这个帖子已经不在了');
+    if (!post.imageDesc) throw Error('这条帖子没有中文配图描述，没法重新生成');
+    await backend.setForumImage(postId, {imageTags: ''});
+    return forumDrawImage(postId, {allowPaid: true});
+  }
   /** New posts and the 热搜. */
   function forumRefresh({auto=false, wish=''}={}) {
     return run('forum', 'forum:refresh', async ctx => {
@@ -254,5 +262,5 @@ export function createAppsHost({context, settings, backend, memory = null, notic
     }catch(error){backend.reportDiagnostic?.('论坛自动刷新',error.message||String(error),'warn');}
     finally{autoChecking=false;}
   }
-  return {forumRefresh, forumReact, forumReply, forumDrawImage, storyReplied, peekLook, peekDraw, busy: app => !!busy[app]};
+  return {forumRefresh, forumReact, forumReply, forumDrawImage, forumRetag, storyReplied, peekLook, peekDraw, busy: app => !!busy[app]};
 }

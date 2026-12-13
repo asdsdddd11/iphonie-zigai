@@ -216,5 +216,13 @@ export function createMomentsHost({context, settings, backend, notice, memory = 
     } catch { /* A failed automatic post is not worth interrupting the story. */ }
   }
 
-  return {refresh, react, reply, drawImage, drawNew, storyReplied, busy: () => !!busy};
+  /** 对这次转出来的 tag 不满意：用原中文描述重新转一次，再重画。 */
+  async function retagImage(postId) {
+    const post = await backend.moments.get(postId);
+    if (!post) throw Error('这条动态已经不在了');
+    if (!post.imageDesc) throw Error('这条动态没有中文配图描述，没法重新生成');
+    await backend.momentsMutate(() => backend.moments.setImage(postId, {imageTags: ''}));
+    return drawImage(postId, {allowPaid: true});
+  }
+  return {refresh, react, reply, drawImage, retagImage, drawNew, storyReplied, busy: () => !!busy};
 }
