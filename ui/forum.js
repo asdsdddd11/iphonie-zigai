@@ -91,7 +91,7 @@ export function forumApp(ctx) {
       const url = shown.get(p.photoId);
       return `<span class="forum-card-thumb"><img data-photo="${esc(p.photoId)}"${url ? ` src="${esc(url)}"` : ''} alt=""></span>`;
     }
-    if (!p.imageTags) return '';
+    if (!p.imageTags && !p.imageDesc) return '';
     const text = p.imageState === 'waiting' && isDrawingPost(p.id)
       ? '配图正在画…'
       : p.imageState === 'failed'
@@ -105,7 +105,7 @@ export function forumApp(ctx) {
       const size = sizes.get(p.photoId), url = shown.get(p.photoId);
       return `<button type="button" class="forum-photo" data-action="forum-view-photo" data-id="${esc(p.id)}"${size ? ` style="${size}"` : ''} aria-label="查看帖子配图"><img data-photo="${esc(p.photoId)}"${url ? ` src="${esc(url)}"` : ''} alt="${esc(p.title || nameOf(p.author))} 的配图"></button>`;
     }
-    if (!p.imageTags) return p.imageRemoved ? '<p class="forum-photo-note">配图已经从相册删掉了</p>' : '';
+    if (!p.imageTags && !p.imageDesc) return p.imageRemoved ? '<p class="forum-photo-note">配图已经从相册删掉了</p>' : '';
     if (p.imageState === 'waiting') {
       if (isDrawingPost(p.id)) return '<p class="forum-photo-note">配图正在画……</p>';
       return `<button type="button" class="forum-photo-note is-btn" data-action="forum-draw-image" data-id="${esc(p.id)}">上次配图没有完成 · 点一下重试</button>`;
@@ -406,13 +406,13 @@ export function forumApp(ctx) {
         const p = post || await api.getForumPost(open);
         if (!p) break;
         const picked = await menu(ctx, p.title || '帖子', [
-          ...(!p.photoId && api.forumDrawImage ? [{key: 'draw', icon: 'image', label: p.imageTags ? '画出配图' : 'AI 生成配图', note: p.imageTags ? '用已有配图描述绘制一张配图' : '写一句画面描述，给这条帖子生成配图'}] : []),
+          ...(!p.photoId && api.forumDrawImage ? [{key: 'draw', icon: 'image', label: (p.imageTags || p.imageDesc) ? '画出配图' : 'AI 生成配图', note: (p.imageTags || p.imageDesc) ? '用已有配图描述绘制一张配图' : '写一句画面描述，给这条帖子生成配图'}] : []),
           {key: 'pick-photo', icon: 'image', label: p.photoId ? '更换配图' : '从相册配图', note: '从相册选一张图附在帖子里'},
           {key: 'share', icon: 'share', label: '转发', note: '发给联系人或群，TA 读得到帖子'},
           {key: 'delete', icon: 'trash', label: '删除', note: '帖子和下面的回复', danger: true},
         ]);
         if (picked === 'draw') {
-          if (p.imageTags) await triggerDraw(p);
+          if (p.imageTags || p.imageDesc) await triggerDraw(p);
           else await promptAndDraw(p);
         }
         if (picked === 'pick-photo') {

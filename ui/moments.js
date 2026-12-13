@@ -57,7 +57,7 @@ export function momentsPanel(ctx, {v, frame, me, visible}) {
     const size = sizes.get(p.photoId), url = shown.get(p.photoId);
     const bursting = burstId === p.id && Date.now() - burstAt < 760;
     if (p.photoId) return `<button type="button" class="moment-photo" data-action="view-photo" data-id="${esc(p.id)}"${size ? ` style="${size}"` : ''} aria-label="查看配图（双击点赞）"><img data-photo="${esc(p.photoId)}"${url ? ` src="${esc(url)}"` : ''} alt="${esc(nameOf(p.author))} 的配图">${bursting ? HEART_BURST_SVG : ''}</button>`;
-    if (!p.imageTags) return p.imageRemoved ? '<p class="moment-note">配图已经从相册删掉了</p>' : '';
+    if (!p.imageTags && !p.imageDesc) return p.imageRemoved ? '<p class="moment-note">配图已经从相册删掉了</p>' : '';
     if (p.imageState === 'waiting') {
       if (api.drawQueue?.().some(j => j.key === `moments:${p.id}`)) return '<p class="moment-note">配图正在画……</p>';
       return `<button type="button" class="moment-note" data-action="draw-image" data-id="${esc(p.id)}">上次配图没有完成 · 点一下重试</button>`;
