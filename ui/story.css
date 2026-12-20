@@ -554,3 +554,15 @@ button.story-field-evidence.is-clickable:hover,button.story-field-evidence.is-cl
   .story-stage,.story-combo-loading .icon{animation:none}
   .story-progress>i,.story-auto-bar>i,.story-card,.story-mode-card,.story-filter,.story-pill-btn{transition:none}
 }
+
+/* 柏宝书托管（剧情 App 只读展示） */
+.story-book-block{margin:12px 0;padding:12px 14px;border-radius:12px;line-height:1.6}
+.story-book-block p{margin:4px 0}
+.story-book-group{margin:10px 0}
+.story-book-title{font-weight:600;margin:6px 0}
+.story-book-list{margin:4px 0 4px 18px;padding:0}
+.story-book-list li{margin:3px 0}
+.story-book-node{border-top:1px solid rgba(128,128,128,.3);padding:8px 0}
+.story-book-node:first-of-type{border-top:none}
+.story-book-node-head{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12px;opacity:.85;margin-bottom:4px}
+.story-book-node p{margin:4px 0}
