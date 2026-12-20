@@ -225,8 +225,15 @@ export function createAppsHost({context, settings, backend, memory = null, notic
       await set({photoId:version});return version;
     }
     if(drawing.has(key))return drawing.get(key);
-    const tags=prompt===undefined?photo.tags:String(prompt).trim().slice(0,6000);
-    if(!tags)throw Error('这张照片还没有画图用的提示词');
+    let tags=prompt===undefined?photo.tags:String(prompt).trim().slice(0,6000);
+    // B 模式：只有中文描述（text），画之前先转成英文 tag，存回去下次不再转
+    if(!tags && prompt===undefined && photo.text){
+      if(!allowPaid && backend.drawQuote?.()?.free===false)throw Object.assign(Error('要花钱'),{code:'PAID'});
+      const made=tagTextAnswer(await backend.generateText(context(),{use:'picture',prompt:tagTextRequest(settings(),photo.text,'tags'),plainText:true,trimNames:false,responseLength:1500})).replace(/\s+/g,' ').trim().slice(0,6000);
+      if(!made)throw Error('没把照片的描述写成画图用的 tag，再点一次试试');
+      await set({tags:made});photo.tags=made;tags=made;
+    }
+    if(!tags)throw Error('这张照片还没有画图用的描述');
     if(!backend.drawReady())throw Error(backend.drawMissing()+'，相册只能看文字');
     const work=(async()=>{
       try {
