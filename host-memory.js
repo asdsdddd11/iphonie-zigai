@@ -12,7 +12,7 @@ import {promptOn} from './core/prompt-rules.js';
 // when the user asks for it more.
 const AUTO_STEPS = 2, MANUAL_STEPS = 12;
 
-export function createMemoryHost({context, settings, backend, notice = () => {}}) {
+export function createMemoryHost({context, settings, backend, notice = () => {}, storyBook = null}) {
   const busy = new Map(), status = new Map(), vectorRuns = new Map();
   let storyText = '', storyTimer = 0, storyRun = 0, storyError = '', storyDone = Promise.resolve(), storyFor = null, storyFinish = null, closed = false;
   // Which card the story memory is for (the open character, or the group).
@@ -235,7 +235,12 @@ export function createMemoryHost({context, settings, backend, notice = () => {}}
   });
 
   /** 更早的剧情: what the picked memory plugins put into the tavern's extension prompts. */
-  function storyMemory() { if (activeChatPreset(settings().chat).storyMode === 'off') return ''; return storyMemoryText(context()?.extensionPrompts, options().storyKeys); }
+  function storyMemory() {
+    if (activeChatPreset(settings().chat).storyMode === 'off') return '';
+    const book = typeof storyBook === 'function' ? storyBook() : storyBook;
+    if (book?.enabled?.()) { const t = book.text?.() || ''; if (t) return t; }
+    return storyMemoryText(context()?.extensionPrompts, options().storyKeys);
+  }
   /** Every extension prompt there is now (not the phone's own), for picking which hold story memory. */
   function storySources() {
     const prompts = context()?.extensionPrompts || {}, picked = new Set(options().storyKeys);

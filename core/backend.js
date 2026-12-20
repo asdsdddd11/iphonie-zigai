@@ -732,6 +732,10 @@ export class TTSBackend {
             if (!['inline', 'separate', 'manual'].includes(patch.voiceMode)) throw Error('配音方式无效');
             next.general.voiceMode = patch.voiceMode;
         }
+        if ('storySource' in patch) {
+            if (!['builtin', 'book'].includes(patch.storySource)) throw Error('剧情数据源无效');
+            next.general.storySource = patch.storySource;
+        }
         if ('defaultLanguage' in patch) {
             if (typeof patch.defaultLanguage !== 'string' || !patch.defaultLanguage.trim() || patch.defaultLanguage.length > 40) throw Error('默认语言无效');
             next.general.defaultLanguage = patch.defaultLanguage.trim();

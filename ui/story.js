@@ -39,6 +39,7 @@ const formatTime = value => {
 export function storyApp(ctx) {
   const view = createView(ctx, 'story');
   let tab = 'overview';
+  let bookTab = 'overview';
   let pickedMode = 'tagged';
   let summaryFilter = 'all';
   let summaryOrder = 'desc';
@@ -127,7 +128,7 @@ export function storyApp(ctx) {
 
   function renderHeader(s) {
     const infoText = '「剧情」直接接管当前酒馆聊天的长期记忆：分层摘要、人物与世界事实卡片、向量检索和旧楼层发送精简。设置默认全聊天通用；数据保存在酒馆聊天元数据中，老聊天自动无损接管，新聊天默认不启用、不增加任何提示词。';
-    const actions = `${help(infoText)}${s?.activated ? `<button type="button" class="round-button" data-action="more" aria-label="更多操作">${icon('more')}</button>` : ''}`;
+    const actions = `${help(infoText)}${s?.activated ? `<button type="button" class="round-button" data-action="more" aria-label="更多操作">${icon('more')}</button>` : ''}${ctx.api.storySetSource ? btn('story-use-book', '柏宝书', 'secondary') : ''}`;
     return heading('剧情', actions, s?.chatName ? `Story · ${s.chatName}` : 'Story');
   }
 
@@ -998,10 +999,77 @@ export function storyApp(ctx) {
     </div>`;
   }
 
+  function bookCoverageText(cov) {
+    if (!cov) return '';
+    if (cov.complete) return '完整';
+    const miss = Array.isArray(cov.missingAiFloors) ? cov.missingAiFloors : [];
+    return '不完整' + (miss.length ? `（缺 ${miss.length} 个 AI 楼：${miss.slice(0, 20).join('、')}${miss.length > 20 ? '…' : ''}）` : '');
+  }
+
+  function renderBookHeader(s) {
+    const infoText = '柏宝书托管：剧情 App 只读展示柏宝书的内容，小手机各 App 的剧情上下文也从柏宝书读取。剧情 App 自己的生成与正文注入已停用。';
+    const actions = `${help(infoText)}${btn('story-book-refresh', '刷新', 'secondary')}${btn('story-use-builtin', '切回自带', 'secondary')}`;
+    return heading('剧情 · 柏宝书', actions, s?.chatName ? `Book · ${s.chatName}` : 'Book');
+  }
+
+  function bookBulletList(title, list) {
+    const rows = Array.isArray(list) ? list.filter(Boolean) : [];
+    if (!rows.length) return '';
+    return `<div class="story-book-group"><div class="story-book-title">${esc(title)}</div><ul class="story-book-list">${rows.map(r => `<li>${esc(r)}</li>`).join('')}</ul></div>`;
+  }
+
+  function renderBook(s) {
+    if (!s.available) {
+      return `<div class="story-stage"><div class="story-hero"><div class="story-hero-head"><strong>柏宝书未就绪</strong></div><p class="hint">${esc(s.reason || '没有检测到柏宝书')}</p><div class="story-hero-acts">${btn('story-use-builtin', '切回小手机剧情', 'secondary')}</div></div></div>`;
+    }
+    const st = s.state || {}, p = s.protagonist || {};
+    const tabs = [['overview', '概览', 'story'], ['summary', '总结', 'layers'], ['facts', '事实', 'book']];
+    const tabBtns = `<div class="segmented story-tabs story-console-tabs" role="tablist" aria-label="柏宝书">${tabs.map(([id, label, glyph]) => `<button type="button" role="tab" data-action="story-book-tab" data-value="${id}" aria-pressed="${bookTab === id}" aria-selected="${bookTab === id}">${icon(glyph)}<span>${label}</span></button>`).join('')}</div>`;
+    if (bookTab === 'summary') {
+      const h = s.history || { nodes: [] };
+      const nodes = Array.isArray(h.nodes) ? h.nodes : [];
+      const rows = nodes.slice().reverse().map(n => {
+        const span = [n.timeStart, n.timeEnd].filter(Boolean).join(' ~ ') || n.timeLabel || '';
+        const floors = (n.floorStart !== null && n.floorStart !== undefined) ? `第 ${n.floorStart + 1}${n.floorEnd !== null && n.floorEnd !== undefined ? '–' + (n.floorEnd + 1) : ''} 楼` : '';
+        return `<article class="story-book-node"><div class="story-book-node-head"><span class="story-pill">${n.kind === 'comp' ? '总结' : '摘要'} L${Number(n.level) || 0}</span>${span ? `<span class="story-book-span">${esc(span)}</span>` : ''}${floors ? `<span class="story-book-floors">${esc(floors)}</span>` : ''}</div><p>${esc(n.text || '')}</p></article>`;
+      }).join('');
+      return `<div class="story-stage">${tabBtns}<div class="story-book-block"><div class="story-book-title">覆盖：${esc(bookCoverageText(h.coverage || s.coverage) || '未知')}</div>${rows || '<p class="hint">柏宝书里还没有可用的摘要。</p>'}</div></div>`;
+    }
+    if (bookTab === 'facts') {
+      const ln = s.lines || {};
+      const html = [
+        bookBulletList('人物', ln.npcs),
+        bookBulletList('物品', ln.items),
+        bookBulletList('计划与悬念', ln.plans),
+        bookBulletList('场景', ln.scenes),
+        bookBulletList('生活档案', ln.lifeDetails),
+      ].filter(Boolean).join('') || '<p class="hint">柏宝书里还没有事实记录。</p>';
+      return `<div class="story-stage">${tabBtns}<div class="story-book-block">${html}</div></div>`;
+    }
+    const pLine = [p.gender, p.age, p.identity].filter(Boolean).join(' · ');
+    return `<div class="story-stage">${tabBtns}<div class="story-book-block">
+      <p><strong>时间</strong>：${esc(st.time || '未记录')}</p>
+      <p><strong>地点</strong>：${esc(st.location || '未记录')}</p>
+      <p><strong>覆盖</strong>：${esc(bookCoverageText(s.coverage) || '未知')}</p>
+      <p><strong>柏宝书</strong>：${esc(s.pluginVersion || '')}（修订 ${esc(String(s.revision ?? 0))}）</p>
+      <p><strong>主角</strong>：${esc(pLine || '未记录')}</p>
+      <p><strong>外貌</strong>：${esc(p.appearance || '未记录')}</p>
+      <p><strong>着装</strong>：${esc(p.outfit || '未记录')}</p>
+      <p><strong>状态</strong>：${esc(p.condition || '未记录')}</p>
+    </div></div>`;
+  }
+
   function render() {
     refreshWaiting = false;
     composing = false;
     const s = snap || loadSnapshot();
+    if (s.book) {
+      const entering = lastStageKey !== 'book';
+      lastStageKey = 'book';
+      const b = !s.chatOpen ? empty('还没有打开聊天', '先在酒馆里打开一个角色或群聊，再回来。', 'story') : renderBook(s);
+      view.draw(`${renderBookHeader(s)}${entering ? b.replace('class="story-stage"', 'class="story-stage is-entering"') : b}`);
+      return;
+    }
     const stageKey = s.conflict ? 'conflict' : !s.chatOpen ? 'closed' : !s.activated ? 'onboarding' : tab;
     const entering = stageKey !== lastStageKey;
     lastStageKey = stageKey;
@@ -2632,6 +2700,10 @@ export function storyApp(ctx) {
     });
   });
 
+  view.on('click', '[data-action="story-use-book"]', async () => { await ctx.api.storySetSource('book'); refresh(); });
+  view.on('click', '[data-action="story-use-builtin"]', async () => { await ctx.api.storySetSource('builtin'); refresh(); });
+  view.on('click', '[data-action="story-book-refresh"]', () => { refresh(); });
+  view.on('click', '[data-action="story-book-tab"]', el => { bookTab = el.dataset.value || 'overview'; render(); });
   view.on('click', '[data-action="tab"]', el => {
     tab = el.dataset.value || 'overview';
     render();

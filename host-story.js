@@ -160,7 +160,7 @@ function collectMessageIdsFromArgs(args) {
  * - 全新聊天默认不激活，零额外提示词与零后台消耗，直到用户在「剧情」App 里一键启用；
  * - 若同时启用了独立版 BakemonoMemory，自动退让为只读防冲突模式，避免双重注入。
  */
-export function createStoryHost({ context, backend, notice, fetchImpl = globalThis.fetch?.bind(globalThis), detectConflict } = {}) {
+export function createStoryHost({ context, backend, notice, fetchImpl = globalThis.fetch?.bind(globalThis), detectConflict, bookMode = () => false } = {}) {
   const getCtx = () => (typeof context === 'function' ? context() : context) || {};
   const getChat = () => Array.isArray(getCtx().chat) ? getCtx().chat : [];
   const getChatMetadata = () => getCtx().chatMetadata || null;
@@ -2006,6 +2006,7 @@ export function createStoryHost({ context, backend, notice, fetchImpl = globalTh
   }
 
   function initialize() {
+    if (bookMode()) { clearAllStoryPrompts(); scheduleEmit({ scope: RENDER_SCOPES.ALL }); return; }
     chatGate.markLoadedIfSettled();
     ensureGlobalSettings();
     if (isConflicted()) return;
@@ -2034,6 +2035,7 @@ export function createStoryHost({ context, backend, notice, fetchImpl = globalTh
   }
 
   function chatChanged() {
+    if (bookMode()) { clearAllStoryPrompts(); scheduleEmit({ scope: 'chat' }); return; }
     capturedLastPrompt = null;
     if (lastVerifiedSnapshot) {
       const verdict = verifyCapturedOwnership(lastVerifiedSnapshot.ownership);
@@ -2082,6 +2084,7 @@ export function createStoryHost({ context, backend, notice, fetchImpl = globalTh
   }
 
   function chatLoaded() {
+    if (bookMode()) return;
     if (!chatGate.isReady()) chatGate.markLoaded();
     if (!isConflicted() && chatGate.isReady() && !isActivated()) {
       maybeAutoActivateCurrentChat();
@@ -2123,6 +2126,7 @@ export function createStoryHost({ context, backend, notice, fetchImpl = globalTh
   }
 
   async function messageReceived() {
+    if (bookMode()) return;
     syncIfChatDrifted();
     if (!isConflicted() && !isActivated() && chatGate.isReady()) maybeAutoActivateCurrentChat();
     if (isConflicted() || !isActivated()) return;
@@ -2135,6 +2139,7 @@ export function createStoryHost({ context, backend, notice, fetchImpl = globalTh
   }
 
   async function messageSent() {
+    if (bookMode()) return;
     syncIfChatDrifted();
     if (!isConflicted() && !isActivated() && chatGate.isReady()) maybeAutoActivateCurrentChat();
     if (isConflicted() || !isActivated()) return;
@@ -2149,6 +2154,7 @@ export function createStoryHost({ context, backend, notice, fetchImpl = globalTh
   }
 
   function messageChanged(eventType, args = []) {
+    if (bookMode()) return;
     syncIfChatDrifted();
     if (isConflicted() || !isActivated()) return;
     // Reconcile any mid-chat floor shifts before inspecting affected transaction IDs, scanning blocks, or auditing evidence.
@@ -2179,6 +2185,7 @@ export function createStoryHost({ context, backend, notice, fetchImpl = globalTh
   }
 
   async function intercept(coreChat, contextSize, abort, type) {
+    if (bookMode()) { clearAllStoryPrompts(); return; }
     if (isConflicted()) return;
     syncIfChatDrifted();
     if (!isActivated() || !chatGate.isReady()) {
@@ -2202,6 +2209,7 @@ export function createStoryHost({ context, backend, notice, fetchImpl = globalTh
   }
 
   function generationStopped() {
+    if (bookMode()) return;
     if (isConflicted() || !isActivated()) return;
     cancelVectorRecall();
   }
@@ -2223,6 +2231,7 @@ export function createStoryHost({ context, backend, notice, fetchImpl = globalTh
   // ---- Bridge actions for staging/extension/ui/story.js ----
 
   function requireActive({ mutating = false } = {}) {
+    if (mutating && bookMode()) throw new Error('柏宝书托管中：剧情 App 只读，请到柏宝书里整理。');
     if (isConflicted()) throw new Error('检测到独立版「剧情剪辑台」插件正在运行，请先在酒馆扩展管理里关闭它再刷新页面。');
     if (!hasOpenChat()) throw new Error('请先在酒馆里打开一个聊天。');
     syncIfChatDrifted();
@@ -3280,6 +3289,7 @@ export function createStoryHost({ context, backend, notice, fetchImpl = globalTh
   }
 
   function recordLastPrompt(payload) {
+    if (bookMode()) return;
     if (!payload) return;
     const raw = Array.isArray(payload)
       ? payload
@@ -4824,11 +4834,12 @@ export function createStoryHost({ context, backend, notice, fetchImpl = globalTh
     generationStopped,
     recordLastPrompt,
     intercept,
-    foregroundResume: () => scheduleForegroundResume('返回前台'),
+    foregroundResume: () => { if (bookMode()) return; scheduleForegroundResume('返回前台'); },
     flushVectorSidecar: () => vectorMemoryService.flushSidecarSave?.(),
     waitCardEmbeddingsWarm: () => vectorMemoryService.waitFactCardEmbeddingWarm?.(),
     getCardEmbeddingCacheStats: () => vectorMemoryService.getCardEmbeddingCacheStats?.(),
     dispose,
+    clearPrompts: clearAllStoryPrompts,
     snapshot,
     diagnostics: () => [...storyDiagnostics],
     getFactCards() {
