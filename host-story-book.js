@@ -96,7 +96,7 @@ export function formatBookState(snap) {
 }
 
 /** 给小手机各 App 的剧情上下文：历史摘要（柏宝书注入同口径）+ 当前状态。 */
-export function storyBookText(cap = 6000) {
+export function storyBookText(cap = 0) {
   const api = bookApi();
   if (!api) return '';
   const out = [];
@@ -109,7 +109,8 @@ export function storyBookText(cap = 6000) {
     const st = formatBookState(api.getSnapshot?.());
     if (st) out.push('【柏宝书 · 当前状态】\n' + st);
   } catch { /* none */ }
-  return out.join('\n\n').slice(0, cap);
+  const joined = out.join('\n\n');
+  return cap > 0 ? joined.slice(0, cap) : joined;
 }
 
 export function createStoryBook({ context, settings, backend, notice = () => {} } = {}) {
