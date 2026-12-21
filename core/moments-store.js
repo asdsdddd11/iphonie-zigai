@@ -18,11 +18,11 @@ function cleanComment(c, id, at) {
 function cleanPost(p, id, at, {stored = false} = {}) {
   const author = person(p?.author), said = clip(p?.text, MOMENTS_LIMITS.text).trim();
   if (!author) throw fail('动态缺少发布人');
-  if (!said && !p?.photoId && !stored) throw fail('动态内容为空');
+  if (!said && !p?.photoId && !p?.imageDesc && !stored) throw fail('动态内容为空');
   const out = {id, author, text: said, at, source: ['manual', 'auto', 'me', 'chat'].includes(p.source) ? p.source : 'manual', likes: [], comments: []};
   if (p.phoneReceipt) out.phoneReceipt = clip(p.phoneReceipt, 600);
   if (p.photoId) out.photoId = clip(p.photoId, 512);
-  if (p.imageRemoved || (stored && !said && !p.photoId)) out.imageRemoved = true;
+  if (p.imageRemoved || (stored && !said && !p.photoId && !p.imageDesc)) out.imageRemoved = true;
   if (Number.isFinite(p.imageUpdatedAt)) out.imageUpdatedAt = p.imageUpdatedAt;
   if (p.imageTags) out.imageTags = clip(p.imageTags, 600);
   if (p.imageDesc) out.imageDesc = clip(p.imageDesc, 600).trim();

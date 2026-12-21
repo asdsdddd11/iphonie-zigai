@@ -806,7 +806,7 @@ export function createChatHost({context, settings, backend, notice = () => {}, m
       }
       // The saved looks of who the photo shows: the people its description names, else the sender (a selfie).
       const names = [...settings().routes.map(r => r.name), userName()];
-      const input = pictureInputs(settings(), photoPicture(settings(), {text: m.text, tags: m.imageTags, owner: m.from, names}), '');
+      const input = pictureInputs(settings(), photoPicture(settings(), {text: m.text, tags: m.imageTags, owner: m.from === 'me' ? userName() : m.from, names}), '');
       await set({imageState: 'waiting', imageNote: ''});
       const result = await backend.generateImage({...input, allowPaid, name: `聊天-${m.from}`, key: `chat-photo:${messageId}`, label: `聊天 · ${m.from}`});
       await backend.chatMutate(threadId, async () => {

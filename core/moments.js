@@ -30,7 +30,7 @@ const who = (name, user) => name === 'me' ? user : name;
 
 /** A post as the model reads it: author, text, picture description, likes and comments. */
 export function postLines(post, user) {
-  const picDesc = String(post.imageCaption || post.imageTags || '').replace(/\s+/g, ' ').trim().slice(0, 240);
+  const picDesc = String(post.imageCaption || post.imageDesc || post.imageTags || '').replace(/\s+/g, ' ').trim().slice(0, 240);
   const picNote = picDesc ? `（配图：${picDesc}）` : (post.photoId || post.imageTags ? '（配了图）' : '');
   const lines = [`${who(post.author, user)}：${post.text}${picNote}`];
   if (post.likes?.length) lines.push(`  赞：${post.likes.map(n => who(n, user)).join('、')}`);

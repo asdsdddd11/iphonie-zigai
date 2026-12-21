@@ -26,7 +26,8 @@ const person = value => clip(value, 30).replace(/[|｜]/g, '').trim();
 
 /** A post as the model reads it: author, title, text and the replies under it. label: the name shown for someone. */
 export function postLines(post, user, max = 30, label = name => who(name, user)) {
-  const lines = [`${label(post.author)}｜${post.title || '（无标题）'}｜${post.text}${post.photoId || post.imageTags ? '（配了图）' : ''}`];
+  const desc = String(post.imageDesc || '').replace(/\s+/g, ' ').trim().slice(0, 240);
+  const lines = [`${label(post.author)}｜${post.title || '（无标题）'}｜${post.text}${desc ? `（配图描述：${desc}）` : post.photoId || post.imageTags ? '（配了图）' : ''}`];
   for (const r of (post.replies || []).slice(-max)) lines.push(`  ${label(r.from)}${r.to ? ' 回复 ' + label(r.to) : ''}：${r.text}`);
   return lines.join('\n');
 }
@@ -132,8 +133,9 @@ export function parseForum(reply, {user = '我', mode = 'posts', handles = {}} =
 export function cleanPost(p, id, at, newId) {
   const author = person(p?.author), title = clip(p?.title, FORUM_LIMITS.title).trim(), text = clip(p?.text, FORUM_LIMITS.text).trim();
   const photoId = typeof p?.photoId === 'string' && p.photoId.trim() ? clip(p.photoId.trim(), 120) : '';
+  const descForCheck = typeof p?.imageDesc === 'string' ? p.imageDesc.trim() : '';
   if (!author) throw Error('帖子缺少作者');
-  if (!text && !photoId) throw Error('帖子内容为空');
+  if (!text && !photoId && !descForCheck) throw Error('帖子内容为空');
   const replies = (Array.isArray(p.replies) ? p.replies : []).slice(-FORUM_LIMITS.replies).map((r, i) => cleanReply(r, r?.id || newId(), Number.isFinite(r?.at) ? r.at : at + i + 1));
   const imageTags = typeof p?.imageTags === 'string' && p.imageTags.trim() ? clip(p.imageTags.trim(), 600) : '';
   const imageDesc = typeof p?.imageDesc === 'string' && p.imageDesc.trim() ? clip(p.imageDesc.trim(), 600) : '';

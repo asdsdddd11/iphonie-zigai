@@ -1218,7 +1218,7 @@ export interface BackendFacade {
     listMoments(): Promise<MomentPost[]>;
     getMoment(id: string): Promise<MomentPost | null>;
     /** A post by the user. */
-    postMoment(post: { text: string; photoId?: string; imageCaption?: string }): Promise<MomentPost>;
+    postMoment(post: { text: string; photoId?: string; imageCaption?: string; imageDesc?: string }): Promise<MomentPost>;
     likeMoment(id: string, on?: boolean): Promise<MomentPost>;
     /** One of the pictures drawn for a post (its photoId or imageVersions) becomes the one shown. */
     momentsPickImage(id: string, photoId: string, replace?: boolean): Promise<unknown>;
@@ -1231,7 +1231,7 @@ export interface BackendFacade {
     getForumPost(id: string): Promise<ForumPost | null>;
     /** The latest 热搜 topics. */
     forumHot(): Promise<string[]>;
-    postForum(post: { title?: string; text?: string; photoId?: string }): Promise<ForumPost>;
+    postForum(post: { title?: string; text?: string; photoId?: string; imageDesc?: string }): Promise<ForumPost>;
     forumPickImage(id: string, photoId: string, replace?: boolean): Promise<ForumPost>;
     replyForum(id: string, reply: { text: string; to?: string }): Promise<{ post: ForumPost; reply: ForumReply }>;
     likeForum(id: string, on?: boolean): Promise<ForumPost>;

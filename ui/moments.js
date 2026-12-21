@@ -143,6 +143,7 @@ export function momentsPanel(ctx, {v, frame, me, visible}) {
   function newPost() {
     let chosen = '', caption = '';
     const d = sheet('发动态', `${field('这一刻的想法', textArea('text', '', 'rows="4" maxlength="2000" placeholder="写点什么…"'))}
+      ${field('图片描述', textArea('imageDesc', '', 'rows="2" maxlength="600" placeholder="写一句中文画面描述，动态会显示它；点描述就能让 AI 写提示词并画出来"'))}
       <div data-moment-attach></div>
       <div class="actions">${btn('send-post', icon('send') + '发表', 'primary')}</div>`, {
       'pick-photo': async () => {
@@ -154,8 +155,9 @@ export function momentsPanel(ctx, {v, frame, me, visible}) {
       'send-post': async () => {
         const text = d.body.querySelector('[data-field=text]').value.trim();
         const imageCaption = chosen ? (d.body.querySelector('[data-field=imageCaption]')?.value ?? caption).trim() : '';
-        if (!text && !chosen) throw Error('写点什么，或者选一张照片');
-        const made = await api.postMoment({text, ...(chosen ? {photoId: chosen} : {}), ...(imageCaption ? {imageCaption} : {})});
+        const imageDesc = (d.body.querySelector('[data-field=imageDesc]')?.value || '').trim();
+        if (!text && !chosen && !imageDesc) throw Error('写点什么，或者选一张照片 / 写一句图片描述');
+        const made = await api.postMoment({text, ...(chosen ? {photoId: chosen} : {}), ...(imageCaption ? {imageCaption} : {}), ...(imageDesc ? {imageDesc} : {})});
         d.close();
         if (replyOn() && api.momentsReact) background(api.momentsReact(made.id), () => '朋友们看到了你的动态');
         else render();

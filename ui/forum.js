@@ -300,11 +300,13 @@ export function forumApp(ctx) {
   function newPost() {
     let chosen = '';
     const d = sheet('发帖', `<p class="hint forum-as">以「${esc(nameOf('me'))}」发帖 ${btn('net-names', '改网名', 'text-button')}</p>${field('标题', input('title', '', 'text', 'maxlength="60" placeholder="一句话说清楚想聊什么"'))}${field('正文', textArea('text', '', 'rows="5" maxlength="2000" placeholder="写点什么…"'))}
+      ${field('图片描述', textArea('imageDesc', '', 'rows="2" maxlength="600" placeholder="写一句中文画面描述，帖子会显示它；点描述就能让 AI 写提示词并画出来"'))}
       <div data-forum-attach></div>
       <div class="actions">${btn('send-post', icon('send') + '发布', 'primary')}</div>`, 'send-post', async d => {
       const title = d.body.querySelector('[data-field=title]').value.trim(), text = d.body.querySelector('[data-field=text]').value.trim();
-      if (!text && !chosen) throw Error('正文写点什么，或者选一张配图再发');
-      const post = await api.postForum({title, text, ...(chosen ? {photoId: chosen} : {})});
+      const imageDesc = (d.body.querySelector('[data-field=imageDesc]')?.value || '').trim();
+      if (!text && !chosen && !imageDesc) throw Error('正文写点什么，或者选一张配图 / 写一句图片描述再发');
+      const post = await api.postForum({title, text, ...(chosen ? {photoId: chosen} : {}), ...(imageDesc ? {imageDesc} : {})});
       d.close(); open = post.id;
       if (api.forumReact) background(api.forumReact(post.id), () => '有人回复了你的帖子'); else render();
     });

@@ -1240,7 +1240,44 @@ export function chatApp(ctx) {
     return n.toFixed(2);
   };
 
+  /** 发照片：从相册 / 文件选一张，或者只写一句图片描述（AI 写提示词再画）。 */
   async function sendPhoto() {
+    const id=threadId, space=spaceTurn;
+    const current=()=>!v.disposed && mode==='thread' && threadId===id && spaceTurn===space;
+    if (!current()) return;
+    const picked = await new Promise(resolve => {
+      let done = false;
+      const d = ctx.dialog('发照片', `<div class="pick-list">
+        <button class="list-row" data-photo-mode="file">${icon('image')}<span><strong>从相册 / 文件选一张</strong><small>发真实的图片</small></span>${icon('next')}</button>
+        <button class="list-row" data-photo-mode="desc">${icon('edit')}<span><strong>写一句图片描述</strong><small>AI 写提示词再画；发出后显示描述，点下面的「画出来」</small></span>${icon('next')}</button></div>`);
+      d.body.addEventListener('click', e => {
+        const b = e.target.closest('[data-photo-mode]');
+        if (!b || done) return;
+        done = true;
+        const v = b.dataset.photoMode;
+        d.close();
+        resolve(v);
+      });
+      d.onClose(() => { if (!done) resolve(null); });
+    });
+    if (!picked || !current()) return;
+    if (picked === 'desc') { describePhoto(); return; }
+    return sendPhotoFile();
+  }
+  function describePhoto() {
+    const id=threadId, space=spaceTurn;
+    const current=()=>!v.disposed && mode==='thread' && threadId===id && spaceTurn===space;
+    const d = sheet('发图片描述', `<p class="hint">发出去后这条消息显示图片描述；点描述下面的「画出来」，AI 会把描述写成生图提示词再画出来。</p>${field('图片描述', textArea('photo-desc', '', 'rows="3" maxlength="500" placeholder="比如：桌上的咖啡和摊开的书，下午的阳光…"'))}<div class="actions">${btn('photo-desc-send', icon('send') + '发送', 'primary')}</div>`, {
+      'photo-desc-send': async () => {
+        const text = value(d, 'photo-desc');
+        if (!text) throw Error('写一句图片描述再发送');
+        if (!current()) return;
+        await post([{from:'me',kind:'photo',text}]);
+        d.close();
+      }
+    });
+  }
+  async function sendPhotoFile() {
     const id=threadId, space=spaceTurn;
     const current=()=>!v.disposed && mode==='thread' && threadId===id && spaceTurn===space;
     const {pickReplacement} = await import('./replacement-album.js');

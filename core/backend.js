@@ -4757,7 +4757,7 @@ export class TTSBackend {
             syncStatus: () => this.syncStatus(), saveSync: patch => this.saveSync(clone(patch)), syncNow: () => this.syncNow().then(() => this.syncStatus()), clearSyncFiles: () => this.clearSyncFiles(),
             inspectKeyVault: () => this.inspectKeyVault(), enableKeyVault: password => this.enableKeyVault(String(password ?? '')), unlockKeyVault: (password, options) => this.unlockKeyVault(String(password ?? ''), clone(options || {})), changeKeyVaultPassword: password => this.changeKeyVaultPassword(String(password ?? '')), disableKeyVault: options => this.disableKeyVault(clone(options || {})), clearKeyVault: () => this.clearKeyVault(), syncKeyVaultNow: () => this.syncKeyVaultNow(),
             listMoments: async () => { const here = this.here(); return (await this.moments.list()).filter(p => inSpace(p, here)); }, getMoment: id => this.moments.get(id),
-            postMoment: ({ text, photoId, imageCaption } = {}) => this.momentsMutate(async () => (await this.moments.add([{ author: 'me', source: 'me', text, photoId, ...(imageCaption ? { imageCaption } : {}), ...this.spaceTag() }]))[0]),
+            postMoment: ({ text, photoId, imageCaption, imageDesc } = {}) => this.momentsMutate(async () => (await this.moments.add([{ author: 'me', source: 'me', text, photoId, ...(imageCaption ? { imageCaption } : {}), ...(imageDesc ? { imageDesc } : {}), ...this.spaceTag() }]))[0]),
             likeMoment: (id, on = true) => this.momentsMutate(() => this.moments.like(id, 'me', on)),
             // One of the pictures drawn for a post becomes the one shown.
             momentsPickImage: (id, photoId, replace=false) => this.momentsMutate(async () => { const post = await this.moments.get(id); if (replace && post && await this.library.getPhoto(photoId)) return this.moments.setImage(id,{photoId,imageState:'done',imageVersions:[...new Set([...(post.imageVersions||[]),post.photoId,photoId].filter(Boolean))]}); if (!post || ![post.photoId, ...(post.imageVersions || [])].includes(photoId)) throw Error('这张配图已经不在了'); return this.moments.setImage(id, { photoId }); }),
@@ -4766,7 +4766,7 @@ export class TTSBackend {
             clearMoments: () => this.momentsMutate(() => this.dropping('moments', () => this.moments.list(), () => this.clearHere(() => this.moments.list(), id => this.moments.remove(id), () => this.moments.clear()))),
             listForum: async () => { const here = this.here(); return (await this.apps.list('forum')).filter(p => inSpace(p, here)); }, getForumPost: id => this.apps.get(id),
             forumHot: async () => (await this.apps.get(this.hotId()))?.topics || [],
-            postForum: async ({ title = '', text = '', photoId = '' } = {}) => (await this.addForumPosts([{ author: 'me', title, text, ...(photoId ? { photoId, imageState: 'done', imageVersions: [photoId] } : {}) }], { source: 'me' }))[0],
+            postForum: async ({ title = '', text = '', photoId = '', imageDesc = '' } = {}) => (await this.addForumPosts([{ author: 'me', title, text, ...(photoId ? { photoId, imageState: 'done', imageVersions: [photoId] } : {}), ...(imageDesc ? { imageDesc } : {}) }], { source: 'me' }))[0],
             forumPickImage: async (id, photoId, replace = false) => {
                 const post = await this.apps.get(id);
                 if (replace && post && await this.library.getPhoto(photoId)) {
