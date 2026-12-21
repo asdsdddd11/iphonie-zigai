@@ -66,7 +66,11 @@ export function buildForumRequest({prompts = {}, preset, mode = 'posts', people,
     '我的网名': label('me'), '没网名的人': missing.join('、'), '出图': images, '需求': String(wish || '').trim()});
   const ask = promptText(prompts, 'forum', 'ask', {...now, '用户': user, '帖子数': Math.min(preset.posts, FORUM_LIMITS.perRefresh), '我的网名': label('me'), '需求': String(wish || '').trim(),
     '帖子': mode === 'posts' ? '' : postLines(post, user, 30, label), '回复': mode === 'reply' ? reply.text : '', '回复谁': mode === 'reply' && reply.to ? label(reply.to) : ''});
-  return [{role: 'system', content: system}, {role: 'user', content: ask}];
+  const want = String(wish || '').trim();
+  const askText = want && !system.includes(want) && !ask.includes(want)
+    ? `${ask}\n\n这次刷新用户点名要的内容（优先写这些，其余照常覆盖，别只写这一种）：${want}`
+    : ask;
+  return [{role: 'system', content: system}, {role: 'user', content: askText}];
 }
 
 const LINE = /^\s*(?:[-*•]\s*)?[【\[]\s*(热搜|帖子|配图|回复|评论|网名)\s*[】\]]\s*(.*)$/;
