@@ -643,10 +643,14 @@ export function planRequest(settings, {message, before = [], preset, only = null
   const system = entries.map(e => fill(e.text)).join('\n\n') + '\n\n' + tail + primaryRoleRule(settings.draw);
   // 世界书: the entries the tavern would turn on for this story (the phone's choice of books), for era, places and looks.
   const want = String(wish || '').trim();
+  // system 里也强调一次：需求优先于「挑哪个瞬间」的默认规则，但不能破坏出图块格式与数量。
+  const systemText = want
+    ? `${system}\n\n【用户这次的要求（必须遵守）】\n${want}\n这条要求优先于上面关于「挑哪个瞬间、怎么画」的默认选择；出图块的格式和数量的硬性规则仍照旧。正文里没有正好对上的画面时，在正文里挑最接近的一段按这条要求写画面（可以改动作、服装、姿态、视角、场景），不要忽略用户的要求。`
+    : system;
   const ask = promptText(settings.promptRules, 'draw-story', 'planAsk', {'世界书': lore.trim(), '前情': before.map(m => `${m.name}：${m.text}`).join('\n'),
     '正文': paragraphs(message, settings.narration).map((x, i) => `[P${i + 1}] ${x.text}`).join('\n'), '出图数量': countOf(p), '需求': want});
   const askText = want && !ask.includes(want) ? `${ask}\n\n【用户这次的要求】这次配图要按这个来（优先满足；和正文冲突时以用户要求为准）：${want}` : ask;
-  return [{role: 'system', content: system}, {role: 'user', content: askText}];
+  return [{role: 'system', content: systemText}, {role: 'user', content: askText}];
 }
 /** 「从剧情生成」 in the drawing app: a request of its own (no story preset, no chain of thought), worded for the engine. */
 export function suggestRequest(settings, {before = [], only = null} = {}) {
