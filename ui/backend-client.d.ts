@@ -1418,7 +1418,7 @@ export interface BackendAPI extends Omit<BackendFacade, 'exportBackup'> {
     /** Pictures stored in the open tavern chat. */
     chatPictureStats(): { count: number };
     /** Plans the pictures of the newest character reply again and queues them. */
-    planLatestPictures(): Promise<boolean>;
+    planLatestPictures(wish?: string): Promise<boolean>;
     /** 回复后单独配音: voices the newest reply again; how many lines were voiced. */
     planLatestVoice?(): Promise<number>;
     /** Restore missing plain text with a delivery receipt from the latest tagged reply in this chat. */

@@ -637,14 +637,16 @@ export function paragraphs(message, scope = {}) {
   return out;
 }
 /** Chat-style request asking for the picture blocks of one reply. before: [{name, text}] earlier messages. */
-export function planRequest(settings, {message, before = [], preset, only = null, lore = ''} = {}) {
+export function planRequest(settings, {message, before = [], preset, only = null, lore = '', wish = ''} = {}) {
   const p = activePreset(settings.draw, preset);
   const {entries, fill, tail} = ruleText(settings, p, pictureTemplate(settings, promptTemplate(settings.promptRules, 'draw-story', 'planFormat'), 'planFormat'), planContract, only);
   const system = entries.map(e => fill(e.text)).join('\n\n') + '\n\n' + tail + primaryRoleRule(settings.draw);
   // 世界书: the entries the tavern would turn on for this story (the phone's choice of books), for era, places and looks.
+  const want = String(wish || '').trim();
   const ask = promptText(settings.promptRules, 'draw-story', 'planAsk', {'世界书': lore.trim(), '前情': before.map(m => `${m.name}：${m.text}`).join('\n'),
-    '正文': paragraphs(message, settings.narration).map((x, i) => `[P${i + 1}] ${x.text}`).join('\n'), '出图数量': countOf(p)});
-  return [{role: 'system', content: system}, {role: 'user', content: ask}];
+    '正文': paragraphs(message, settings.narration).map((x, i) => `[P${i + 1}] ${x.text}`).join('\n'), '出图数量': countOf(p), '需求': want});
+  const askText = want && !ask.includes(want) ? `${ask}\n\n【用户这次的要求】这次配图要按这个来（优先满足；和正文冲突时以用户要求为准）：${want}` : ask;
+  return [{role: 'system', content: system}, {role: 'user', content: askText}];
 }
 /** 「从剧情生成」 in the drawing app: a request of its own (no story preset, no chain of thought), worded for the engine. */
 export function suggestRequest(settings, {before = [], only = null} = {}) {

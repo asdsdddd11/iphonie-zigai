@@ -282,9 +282,9 @@ export function createPictureHost({context, redrawMessage = (id, message) => con
       texts: [...prior.map(m => `${m.name}: ${m.text}`), plainStory(withoutPictures(source), [], settings().narration)]});
   }
   /** The picture planner's request for one reply, with the story's 世界书 and the card's 名单. */
-  async function pictureRequest(id, source) {
+  async function pictureRequest(id, source, wish = '') {
     const prior = before(id);
-    return planRequest(settings(), {message: source, before: prior, only: castNow(), lore: await storyLore(prior, source)});
+    return planRequest(settings(), {message: source, before: prior, only: castNow(), lore: await storyLore(prior, source), wish});
   }
   /** Earlier messages for the planner: names and plain text, oldest first. */
   function before(id, limit = 2) {
@@ -298,10 +298,10 @@ export function createPictureHost({context, redrawMessage = (id, message) => con
     return out;
   }
   /** The pictures of a reply asked for on their own: put in, asked once more when none came out. {text, count} */
-  async function planOnce(id, source, valid = () => true) {
+  async function planOnce(id, source, valid = () => true, wish = '') {
     let last = {text: source, count: 0};
     for (let round = 0; round < 2 && !last.count; round++) {
-      const prompt = await pictureRequest(id, source);
+      const prompt = await pictureRequest(id, source, wish);
       if (!valid()) throw new DOMException('回复已变化，已取消旧的配图任务', 'AbortError');
       const reply = await backend.generateText(context(), {use: 'picture', prompt, trimNames: false, responseLength: planLength(settings(), activeDrawPreset().count)});
       if (!valid()) throw new DOMException('回复已变化，旧结果未写入', 'AbortError');
@@ -315,7 +315,7 @@ export function createPictureHost({context, redrawMessage = (id, message) => con
    * 'separate' mode: after a reply is written, ask the model (its own request) for the picture blocks and put them
    * into the reply after the paragraphs it chose. force: plan again, replacing the blocks already there.
    */
-  async function planPictures(id, {force = false} = {}) {
+  async function planPictures(id, {force = false, wish = ''} = {}) {
     const ctx = context(), message = ctx.chat[id];
     if (!storyReply(message) || planning.has(id)) return false;
     if (!force && parsePictures(message.mes).length) return false;
@@ -324,7 +324,7 @@ export function createPictureHost({context, redrawMessage = (id, message) => con
     try {
       const raw = message.mes, swipe = message.swipe_id, priorSwipe = message.swipes?.[swipe ?? 0];
       const source = force ? withoutPictures(raw) : raw;
-      const {text, count} = await planOnce(id, source, () => { const cur = context().chat[id]; return sameStoryMsg(cur, message) && cur.swipe_id === swipe; });
+      const {text, count} = await planOnce(id, source, () => { const cur = context().chat[id]; return sameStoryMsg(cur, message) && cur.swipe_id === swipe; }, wish);
       const liveTarget = context().chat[id];
       if (!sameStoryMsg(liveTarget, message) || liveTarget.swipe_id !== swipe) return false;
       if (!count) throw Error('这次没有挑出画面（试了两次），可以点这层楼右边的小手机工具按钮「给这层楼生图」再试；模型具体回了什么可以在小手机的「日志」App 里看');
@@ -977,13 +977,13 @@ export function createPictureHost({context, redrawMessage = (id, message) => con
   const subscriptionLabel = sub => sub ? `${TIER_NAMES[sub.tier] || '未知档位'} · Anlas ${sub.anlas}` : '';
 
   /** The newest reply from a character: plan its pictures again ('separate') and queue them. */
-  async function planLatest() {
+  async function planLatest(wish = '') {
     const chat = context().chat;
     for (let id = chat.length - 1; id >= 0; id--) {
       const m = chat[id];
       if (!storyReply(m)) continue;
-      if (settings().draw.mode === 'manual') return drawMessage(id);
-      const done = await planPictures(id, {force: true});
+      if (settings().draw.mode === 'manual') return drawMessage(id, {wish});
+      const done = await planPictures(id, {force: true, wish});
       if (done) { registerAppearances(context().chat[id]); if (settings().draw.auto) await autoPictures(id); }
       return done;
     }
@@ -1021,12 +1021,15 @@ export function createPictureHost({context, redrawMessage = (id, message) => con
     throw Error('聊天里还没有角色的回复');
   }
 
-  async function drawMessage(id) {
+  async function drawMessage(id, {wish = ''} = {}) {
     const message = context().chat[id];
     if (!storyReply(message)) throw Error('找不到这层楼的回复');
     if (!backend.drawReady()) throw Error('请先在小手机的绘图 App 配好绘图接口');
     const swipe = message.swipe_id;
-    if (!parsePictures(message.mes).length && !await planPictures(id)) return false;
+    const want = String(wish || '').trim();
+    if (want) {
+      if (!await planPictures(id, {force: true, wish: want})) return false;
+    } else if (!parsePictures(message.mes).length && !await planPictures(id)) return false;
     if (context().chat[id] !== message || message.swipe_id !== swipe) return false;
     if (settings().draw.mode === 'manual') registerAppearances(message);
     const raw = message.mes, draw = settings().draw, source = storyDrawSource(draw), useRef = !!draw.storyNaiRef;
