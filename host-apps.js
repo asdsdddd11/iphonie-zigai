@@ -108,6 +108,23 @@ export function createAppsHost({context, settings, backend, memory = null, notic
     }
     return [entry];
   }
+  /** 帖子和回复被删时，让挂着的论坛 bring 自动失效（和聊天 bring 的 checkPending 一样）。 */
+  async function checkForumPending() {
+    const p = forumPending;
+    if (!p) return;
+    try {
+      const post = await backend.apps.get(p.postId);
+      if (forumPending !== p) return;
+      const ok = !!post && post.kind === 'forum' && (post.replies || []).some(r => r.id === p.replyId && r.from === 'me');
+      if (ok) return;
+      forumPending = null; keepForumBring();
+      notice('这条论坛回复已经不在了，不会带进正文');
+      backend.emit?.('forum', { bring: false });
+    } catch { /* 读取失败先不动 */ }
+  }
+  backend.subscribe?.(event => {
+    if (event?.type === 'forum' && event.bring === undefined && forumPending) checkForumPending().catch(() => {});
+  });
   /** New posts and the 热搜. */
   function forumRefresh({auto=false, wish=''}={}) {
     return run('forum', 'forum:refresh', async ctx => {
