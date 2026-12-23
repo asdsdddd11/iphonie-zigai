@@ -2,7 +2,7 @@ import {readStoryLines} from './story-exact.js';
 // 论坛 and 查手机, tavern side. Like 朋友圈, they are generated apart from the story with the tavern's connected model (or
 // the phone's own text model) and nothing is written into the story. One model request per app at a time.
 import {currentDm} from './core/chats.js';
-import {buildForumRequest, parseForum, postLines} from './core/forum.js';
+import {buildForumRequest, parseForum, postLines, screenName, forumBringText} from './core/forum.js';
 import {buildPeekRequest, parsePeek, peekId, mergePeek, sharedPeekChats, keepSharedPeek} from './core/peek.js';
 import {findRoute, roleStore} from './core/routes.js';
 import {pickCrowd, activityNames} from './core/moments.js';
@@ -70,6 +70,43 @@ export function createAppsHost({context, settings, backend, memory = null, notic
     if (!post.imageDesc) throw Error('这条帖子没有中文配图描述，没法重新生成');
     await backend.setForumImage(postId, {imageTags: ''});
     return forumDrawImage(postId, {allowPaid: true});
+  }
+  // ---------- 论坛评论带到正文（和聊天 bring 同一套路，独立槽位） ----------
+  const FORUM_BRING_KEY = 'sttts.bring.forum';
+  let forumPending = null;
+  try { const p = JSON.parse(globalThis.localStorage?.getItem(FORUM_BRING_KEY) || 'null'); forumPending = p?.postId && p?.text ? p : null; } catch { forumPending = null; }
+  const keepForumBring = () => { try { if (forumPending) globalThis.localStorage?.setItem(FORUM_BRING_KEY, JSON.stringify(forumPending)); else globalThis.localStorage?.removeItem(FORUM_BRING_KEY); } catch { /* this visit only */ } };
+  /** 把用户的一条论坛回复（连同帖子与被回复的评论）挂给下一次正文。 */
+  async function forumBring(postId, replyId) {
+    const post = await backend.apps.get(postId);
+    if (!post || post.kind !== 'forum') throw Error('这个帖子已经不在了');
+    const reply = (post.replies || []).find(r => r.id === replyId && r.from === 'me');
+    if (!reply) throw Error('这条回复已经不在了');
+    const before = forumPending;
+    forumPending = { postId, replyId, count: 1, text: forumBringText({user: userName(), post, reply, handles: netNames()}) };
+    keepForumBring();
+    backend.emit?.('forum', { bring: true });
+    return { ...forumPending, replaced: before ? before.count : 0 };
+  }
+  function pendingForumBring() {
+    return forumPending && { postId: forumPending.postId, replyId: forumPending.replyId, count: forumPending.count };
+  }
+  function cancelForumBring() {
+    const p = forumPending; forumPending = null; keepForumBring();
+    if (p) backend.emit?.('forum', { bring: false });
+    return true;
+  }
+  /** 给 inject() 的扩展提示。真回复用一次就清（和聊天 bring 一样）。 */
+  function forumBringPlan(type, dryRun) {
+    if (!forumPending) return [];
+    const i = activeChatPreset(settings().chat).injection, inChat = i.position === 'in_chat';
+    const entry = { key: 'sttts.entry.bring.forum', text: forumPending.text, position: {in_chat: 1, in_prompt: 0, before_prompt: 2}[i.position], depth: inChat ? i.depth : 0, role: inChat ? {system: 0, user: 1, assistant: 2}[i.role] : 0 };
+    if (type && !['quiet', 'impersonate'].includes(type) && !dryRun) {
+      forumPending = null; keepForumBring();
+      notice('论坛评论已带进这次正文');
+      backend.emit?.('forum', { bring: false });
+    }
+    return [entry];
   }
   /** New posts and the 热搜. */
   function forumRefresh({auto=false, wish=''}={}) {
@@ -269,5 +306,5 @@ export function createAppsHost({context, settings, backend, memory = null, notic
     }catch(error){backend.reportDiagnostic?.('论坛自动刷新',error.message||String(error),'warn');}
     finally{autoChecking=false;}
   }
-  return {forumRefresh, forumReact, forumReply, forumDrawImage, forumRetag, storyReplied, peekLook, peekDraw, busy: app => !!busy[app]};
+  return {forumRefresh, forumReact, forumReply, forumDrawImage, forumRetag, forumBring, pendingForumBring, cancelForumBring, bringPlan: forumBringPlan, storyReplied, peekLook, peekDraw, busy: app => !!busy[app]};
 }

@@ -123,13 +123,22 @@ export function forumApp(ctx) {
   }
   // Up to a couple of hundred posts: only those near the screen are on the page, and only their pictures are read.
   const feed = rowWindow({win: ctx.win, id: p => p.id, row: p => card(p, roles), filled: el => { hydratePictures(el).catch(() => {}); }});
+  async function pendingBanner() {
+    try {
+      const p = await api.forumPendingBring?.();
+      if (!p) return '';
+      return `<div class="forum-bring-banner"><span>${icon('book')} 1 条论坛回复会在下一次正文带上</span>${btn('forum-bring-cancel', '取消', 'text-button')}</div>`;
+    } catch { return ''; }
+  }
   async function renderList(ticket) {
     const [all, hot] = await Promise.all([api.listForum(), api.forumHot()]);
     if (v.disposed || ticket !== epoch) return;
     posts = all;
     roles = characters();
+    const bringBar = await pendingBanner();
     const tools = btn('forum-refresh', icon('refresh'), 'round-button', `aria-label="刷新：看看论坛上的新帖子" ${busy() ? 'disabled' : ''}`) + btn('forum-new', icon('add'), 'round-button', 'aria-label="发帖"') + btn('forum-options', icon('more'), 'round-button', 'aria-label="论坛设置"');
     v.draw(heading('论坛', tools, `Forum · ${posts.length}`)
+      + bringBar
       + (hot.length ? `<div class="forum-hot"><strong>${icon('star')}热搜</strong><ol>${hot.map((t, i) => `<li><span class="rank${i < 3 ? ' top' : ''}">${i + 1}</span>${esc(t)}</li>`).join('')}</ol></div>` : '')
       + (busy() ? '<p class="moments-busy" role="status">论坛正在刷新……</p>' : '')
       + (posts.length ? `<div class="forum-feed">${feed.html(posts)}</div>`
@@ -143,7 +152,9 @@ export function forumApp(ctx) {
     if (!p) { open = ''; return renderList(ticket); }
     feed.stop();
     const roles = characters();
+    const bringBar = await pendingBanner();
     v.draw(heading('帖子', '', 'Forum')
+      + bringBar
       + `<article class="forum-post"><div class="forum-author">${face(p.author, 36)}<b>${esc(nameOf(p.author))}</b>${badge(p.author, roles)}<time>${ago(p.at)}</time></div>
         ${p.title ? `<h3 class="forum-title">${esc(p.title)}</h3>` : ''}${p.text ? `<p class="forum-text">${esc(p.text)}</p>` : ''}${detailPicture(p)}
         <div class="forum-meta"><span>${icon('eye')}${count(p.heat)} 热度</span>${btn('forum-like', icon('heart', p.liked) + count(p.likes), 'text-button' + (p.liked ? ' on' : ''), `aria-pressed="${p.liked}" aria-label="${p.liked ? '取消点赞' : '点赞'}"`)}${btn('forum-reply', icon('bubble') + '回复', 'text-button', `data-to=""`)}${btn('forum-more', icon('more'), 'text-button', 'aria-label="配图、转发或删除"')}</div></article>`
@@ -397,6 +408,7 @@ export function forumApp(ctx) {
         if (p && img?.src) await viewPhoto(p, img);
         break;
       }
+      case 'forum-bring-cancel': await api.forumCancelBring?.(); await render(); break;
       case 'forum-draw-image': {
         const p = await api.getForumPost(el.dataset.id || open);
         if (p) await triggerDraw(p);
@@ -404,7 +416,8 @@ export function forumApp(ctx) {
       }
       case 'forum-my-reply': {
         const id = open, replyId = el.dataset.reply;
-        const picked = await menu(ctx, '我的回复', [{key: 'retry', icon: 'refresh', label: '重试', note: '让大家再回一次'}, {key: 'delete', icon: 'trash', label: '删除', danger: true}]);
+        const picked = await menu(ctx, '我的回复', [{key: 'bring', icon: 'book', label: '带到正文', note: '把帖子、被回复的评论和你的回复带进下一次正文'}, {key: 'retry', icon: 'refresh', label: '重试', note: '让大家再回一次'}, {key: 'delete', icon: 'trash', label: '删除', danger: true}]);
+        if (picked === 'bring' && api.forumBring) { await api.forumBring(id, replyId); ctx.notify('已选：下次正文会带上这条论坛回复'); await render(); }
         if (picked === 'retry' && api.forumReply) background(api.forumReply(id, replyId));
         if (picked === 'delete' && await ctx.confirm('删除这条回复？')) { await api.deleteForumReply(id, replyId); await render(); }
         break;

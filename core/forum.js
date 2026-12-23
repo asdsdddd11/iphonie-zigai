@@ -34,6 +34,24 @@ export function postLines(post, user, max = 30, label = name => who(name, user))
 /** How someone shows on the board: the user's 网名 for 'me', a character's 网名, or the name itself. */
 export const screenName = (handles = {}, user = '我') => name => name === 'me' ? handles.me || user : handles[name] || name;
 
+/** 论坛评论带到正文时注入的文本：帖子 + 被回复的评论 + 用户的回复。 */
+export function forumBringText({user = '我', post, reply, handles = {}}) {
+  const label = screenName(handles, user);
+  const lines = [`以下是${user}刚才在手机论坛上回的一条评论。接下来的正文可以自然地承接、提到或回应这件事，不要原样复述：`, ''];
+  lines.push(`【帖子】${post.title ? `《${post.title}》` : '（无标题）'}${post.author ? `（发帖人：${label(post.author)}）` : ''}`);
+  if (post.text) lines.push(String(post.text).slice(0, 600));
+  if (reply.to) {
+    const list = Array.isArray(post.replies) ? post.replies : [];
+    const at = list.findIndex(r => r.id === reply.id);
+    const before = at < 0 ? list : list.slice(0, at);
+    const target = [...before].reverse().find(r => r.from === reply.to);
+    if (target) lines.push(`【被回复的评论】${label(reply.to)}：${String(target.text).slice(0, 300)}`);
+    else lines.push(`【被回复的评论】回复对象：${label(reply.to)}`);
+  }
+  lines.push(`【${user}（网名「${label('me')}」）的回复】${String(reply.text).slice(0, 500)}`);
+  return lines.join('\n').trim().slice(0, 4000);
+}
+
 /**
  * A 网名's picture (0.9.47): its first character on a soft colour that the name always gets — no one's own picture, so
  * no one is known by it. (0.9.43 drew a pattern; the user found those ugly.)
